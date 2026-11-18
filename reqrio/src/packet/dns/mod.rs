@@ -13,7 +13,7 @@ use authoritative::Authoritative;
 use domain::Domain;
 pub use error::DNSError;
 use query::DNSQuery;
-use reqtls::{BufferError, Reader, Writer, rand};
+use reqtls::{rand, Buf, BufferError, Reader, Writer};
 use std::fmt::{Debug, Formatter};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use value::{DNSValue, DnsType};
@@ -59,29 +59,19 @@ impl Debug for SvcType {
 }
 
 #[derive(Debug)]
-#[allow(clippy::upper_case_acronyms)]
-pub enum SvcParamValue<'a> {
-    ALPN(&'a str),
-    IPV4(Ipv4Addr),
-    ECHO(&'a [u8]),
-    IPV6(Ipv6Addr),
-}
-
-#[derive(Debug)]
 #[allow(dead_code)]
 pub struct SvcParam<'a> {
-    key: SvcType,
+    typ: SvcType,
     len: u16,
-    values: Vec<SvcParamValue<'a>>,
+    value: Buf<'a>,
 }
 
-impl<'b, 'a: 'b> SvcParam<'a> {
-    fn from_reader(reader: &'b mut Reader<'a>) -> Result<SvcParam<'a>, BufferError> {
+impl<'a> SvcParam<'a> {
+    fn from_reader(reader: &mut Reader<'a>) -> Result<SvcParam<'a>, BufferError> {
         let typ = SvcType::new(reader.read_u16()?);
-        let parse_len = reader.read_u16()?;
-        let mut value_len = parse_len as usize;
-        let mut values = vec![];
-        while value_len > 0 {
+        let len = reader.read_u16()?;
+        /*
+         while value_len > 0 {
             let value = match typ {
                 SvcType::ALPN => {
                     let len = reader.read_u8()? as usize;
@@ -109,10 +99,11 @@ impl<'b, 'a: 'b> SvcParam<'a> {
             };
             values.push(value);
         }
+         */
         Ok(SvcParam {
-            key: typ,
-            len: parse_len,
-            values,
+            typ,
+            len,
+            value: Buf::new_ref(reader.read_slice(len as usize)?),
         })
     }
 }
@@ -349,6 +340,10 @@ impl<'a> DNS<'a> {
 
     pub fn answers(&self) -> &Vec<DNSAnswer<'a>> {
         &self.answers
+    }
+
+    pub fn into_answers(self) -> Vec<DNSAnswer<'a>> {
+        self.answers
     }
 }
 

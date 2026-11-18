@@ -1,9 +1,7 @@
 mod aead;
 mod kdf;
 
-use crate::dns::DNSError;
-use crate::{Buf, HashType, NamedCurve, Reader};
-pub use aead::Aead;
+use crate::{Buf, BufferError, HashType, NamedCurve, Reader};
 pub use kdf::KDF;
 use crate::hpke::HpkeSuite;
 #[cfg(debug_assertions)]
@@ -19,21 +17,9 @@ pub struct EchConfig {
 
 impl EchConfig {
     pub fn new() -> EchConfig {
-        EchConfig {
-            len: 0,
-            ver: 0,
-            content: HpkeKeyConfig {
-                config_id: 0,
-                kem_id: Kem::RESERVED,
-                key: Buf::default(),
-                ciphers: vec![],
-                max_name_len: 0,
-                name: "".to_string(),
-                ext_len: 0,
-            },
-        }
+        EchConfig::default()
     }
-    pub fn from_bytes(bytes: &[u8]) -> Result<EchConfig, DNSError> {
+    pub fn from_bytes(bytes: &[u8]) -> Result<EchConfig, BufferError> {
         let mut reader = Reader::from_slice(bytes);
         Ok(EchConfig {
             ver: reader.read_u16()?,
@@ -43,11 +29,10 @@ impl EchConfig {
     }
 }
 
-
-#[derive(PartialEq, Eq, Copy, Clone)]
+#[derive(Default, PartialEq, Eq, Copy, Clone)]
 pub struct Kem(u16);
 
-
+#[allow(unused)]
 impl Kem {
     pub const RESERVED: Kem = Kem::new(0);
     pub const P256_HKDF_SHA256: Kem = Kem::new(0x0010);
@@ -107,9 +92,8 @@ impl Debug for Kem {
     }
 }
 
-
 #[cfg_attr(debug_assertions, derive(Debug))]
-#[allow(dead_code)]
+#[derive(Default)]
 pub struct HpkeKeyConfig {
     config_id: u8,
     kem_id: Kem,
@@ -121,7 +105,7 @@ pub struct HpkeKeyConfig {
 }
 
 impl HpkeKeyConfig {
-    pub fn from_reader(reader: &mut Reader) -> Result<HpkeKeyConfig, DNSError> {
+    pub fn from_reader(reader: &mut Reader) -> Result<HpkeKeyConfig, BufferError> {
         let config_id = reader.read_u8()?;
         let kem_id = reader.read_u16()?;
         let key_len = reader.read_u16()?;
@@ -130,6 +114,7 @@ impl HpkeKeyConfig {
         let mut ciphers = Vec::with_capacity(cipher_len as usize);
         for _ in (0..cipher_len).step_by(4) {
             ciphers.push(HpkeSuite::find(kem_id, reader.read_u16()?, reader.read_u16()?));
+
         }
         let max_name_len = reader.read_u8()?;
         let name_len = reader.read_u8()?;
