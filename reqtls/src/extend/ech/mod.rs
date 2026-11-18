@@ -1,8 +1,7 @@
 mod aead;
 mod kdf;
 
-use super::client_hello::CipherSuite;
-use crate::{Aead, Buf, BufferError, Reader};
+use crate::{Buf, BufferError, HashType, NamedCurve, Reader};
 pub use kdf::KDF;
 use crate::hpke::HpkeSuite;
 #[cfg(debug_assertions)]
@@ -30,8 +29,17 @@ impl EchConfig {
     }
 }
 
-#[derive(Default)]
-struct DHKem(u16);
+#[derive(Default, PartialEq, Eq, Copy, Clone)]
+pub struct Kem(u16);
+
+#[allow(unused)]
+impl Kem {
+    pub const RESERVED: Kem = Kem::new(0);
+    pub const P256_HKDF_SHA256: Kem = Kem::new(0x0010);
+    pub const P384_HKDF_SHA384: Kem = Kem::new(0x0011);
+    pub const P521_HKDF_SHA512: Kem = Kem::new(0x0022);
+    pub const X25519_HKDF_SHA256: Kem = Kem::new(0x0020);
+    pub const X448_HKDF_SHA512: Kem = Kem::new(0x0020);
 
     pub const fn hash_type(&self) -> HashType {
         match *self {
@@ -84,10 +92,9 @@ impl Debug for Kem {
     }
 }
 
-
 #[cfg_attr(debug_assertions, derive(Debug))]
 #[derive(Default)]
-pub struct EchContent {
+pub struct HpkeKeyConfig {
     config_id: u8,
     kem_id: Kem,
     key: Buf<'static>,
@@ -97,8 +104,8 @@ pub struct EchContent {
     ext_len: u16,
 }
 
-impl EchContent {
-    pub fn from_reader(reader: &mut Reader) -> Result<EchContent, BufferError> {
+impl HpkeKeyConfig {
+    pub fn from_reader(reader: &mut Reader) -> Result<HpkeKeyConfig, BufferError> {
         let config_id = reader.read_u8()?;
         let kem_id = reader.read_u16()?;
         let key_len = reader.read_u16()?;
@@ -106,9 +113,8 @@ impl EchContent {
         let cipher_len = reader.read_u16()?;
         let mut ciphers = Vec::with_capacity(cipher_len as usize);
         for _ in (0..cipher_len).step_by(4) {
-            let aead = Aead::from_u16(reader.read_u16()?).unwrap();
-            let kdf = KDF::from_u16(reader.read_u16()?).unwrap();
-            ciphers.push(CipherSuite { aead, kdf });
+            ciphers.push(HpkeSuite::find(kem_id, reader.read_u16()?, reader.read_u16()?));
+
         }
         let max_name_len = reader.read_u8()?;
         let name_len = reader.read_u8()?;

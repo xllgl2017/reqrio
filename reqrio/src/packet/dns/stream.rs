@@ -1,4 +1,6 @@
-use super::{DNS, DNSError, SvcParamValue, SvcType};
+use super::{DNS, DNSError};
+use crate::packet::dns::add::Additional;
+use reqtls::{ALPN, EchConfig, Writer, rand};
 use std::io;
 use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr, UdpSocket};
@@ -6,9 +8,6 @@ use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::ptr::null_mut;
 use std::str::FromStr;
 use std::time::Duration;
-use reqtls::{EchConfig, ALPN, Writer, rand};
-use crate::packet::dns::add::Additional;
-use crate::packet::dns::value::{DNSValue, DnsType};
 
 #[cfg_attr(debug_assertions, derive(Debug))]
 pub struct DNSCache {
@@ -98,46 +97,37 @@ impl DNSStream {
     }
 
     fn get_dns_addr() -> Result<Vec<SocketAddr>, DNSError> {
-        #[cfg(target_os = "linux")]
-        return Self::get_dns_linux();
-        #[cfg(target_os = "windows")]
-        return Self::get_dns_win();
-        #[cfg(all(not(target_os = "linux"), not(target_os = "windows")))]
-        return Ok(vec![SocketAddr::new(IpAddr::V4(std::net::Ipv4Addr::new(8, 8, 8, 8)), 8080)]);
-    }
-
-    #[cfg(target_os = "linux")]
-    fn get_dns_linux() -> Result<Vec<SocketAddr>, DNSError> {
-        let resolv = std::fs::read_to_string("/etc/resolv.conf").map_err(|_| DNSError::FindDnsAddrFailed)?.replace("\r\n", "\n");
-        let mut res = vec![];
-        for line in resolv.split("\n") {
-            if !line.starts_with("nameserver") { continue; }
-            let mut ip = line.split(" ");
-            let _ = ip.next();
-            let addr = IpAddr::from_str(ip.next().ok_or(DNSError::FindDnsAddrFailed)?).map_err(|_| DNSError::FindDnsAddrFailed)?;
-            res.push(SocketAddr::new(addr, 53))
-        }
-        Ok(res)
-    }
-
-    #[cfg(target_os = "windows")]
-    fn get_dns_win() -> Result<Vec<SocketAddr>, DNSError> {
-        let mut len = 0;
-        unsafe { GetNetworkParams(null_mut(), &mut len); }
-        let mut buffer = vec![0; len as usize];
-        unsafe { GetNetworkParams(buffer.as_mut_ptr(), &mut len) };
-        let info = unsafe { (buffer.as_ptr() as *const FixedInfo).as_ref() }.ok_or(DNSError::FindDnsAddrFailed)?;
-        let mut curr = &info.dns_server_list as *const IpAddrString;
-        let mut addrs = vec![];
-        while !curr.is_null() {
-            if let Some(ptr) = unsafe { curr.as_ref() } && let Some(addr) = ptr.ip_address.split(|x| x == &0).next() && !addr.is_empty() {
-                let addr = std::str::from_utf8(addr)?;
-                let addr = IpAddr::from_str(addr).map_err(|_| DNSError::FindDnsAddrFailed)?;
-                addrs.push(SocketAddr::new(addr, 53));
+        cfg_select! {
+            target_os="windows"=>{
+                let mut len = 0;
+                unsafe { GetNetworkParams(null_mut(), &mut len); }
+                let mut buffer = vec![0; len as usize];
+                unsafe { GetNetworkParams(buffer.as_mut_ptr(), &mut len) };
+                let info = unsafe { (buffer.as_ptr() as *const FixedInfo).as_ref() }.ok_or(DNSError::FindDnsAddrFailed)?;
+                let mut curr = &info.dns_server_list as *const IpAddrString;
+                let mut addrs = vec![];
+                while !curr.is_null() {
+                    if let Some(ptr) = unsafe { curr.as_ref() } && let Some(addr) = ptr.ip_address.split(|x| x == &0).next() && !addr.is_empty() {
+                        let addr = std::str::from_utf8(addr)?;
+                        let addr = IpAddr::from_str(addr).map_err(|_| DNSError::FindDnsAddrFailed)?;
+                        addrs.push(SocketAddr::new(addr, 53));
+                    }
+                    unsafe { curr = (*curr).next; }
+                }
+                Ok(addrs)
             }
-            unsafe { curr = (*curr).next; }
+            _=>{
+                let resolv = std::fs::read_to_string("/etc/resolv.conf").map_err(|_| DNSError::FindDnsAddrFailed)?.replace("\r\n", "\n");
+                let mut res = vec![];
+                for line in resolv.split("\n") {
+                    if !line.starts_with("nameserver") { continue; }
+                    let mut ip = line.split(" ");
+                    let _ = ip.next();
+                    let addr = IpAddr::from_str(ip.next().ok_or(DNSError::FindDnsAddrFailed)?).map_err(|_| DNSError::FindDnsAddrFailed)?;
+                    res.push(SocketAddr::new(addr, 53))
+                }
+            }
         }
-        Ok(addrs)
     }
 
     fn read(&mut self) -> Result<usize, DNSError> {
@@ -164,35 +154,36 @@ impl DNSStream {
         self.conn.send_to(self.write_buf.filled(), self.dns_addr).map_err(DNSError::DnsIoError)?;
         let len = if let Ok(len) = self.read() {
             len
-        }else { return Ok(DNSCache::new_addrs(vec![])) };
+        } else { return Ok(DNSCache::new_addrs(vec![])) };
         let dns = DNS::from_bytes(&self.read_buf[..len])?;
-        let answer = dns.answers().iter().find(|x| x.typ() == DnsType::HTTPS);
-        let (alpn, addrs, echo) = if let Some(answer) = answer && let DNSValue::Https { params, .. } = answer.data() {
-            let alpn = params.iter().find(|x| x.key == SvcType::ALPN).map(|x| {
-                x.values.iter().filter_map(|x| if let SvcParamValue::ALPN(alpn) = x {
-                    Some(ALPN::from_slice(alpn.as_bytes()))
-                } else { None }).collect::<Vec<ALPN>>()
-            }).unwrap_or(vec![]);
-            let mut addrs = params.iter().find(|x| x.key == SvcType::IPV4).map(|x| {
-                x.values.iter().filter_map(|x| if let SvcParamValue::IPV4(addr) = x {
-                    Some(IpAddr::V4(*addr))
-                } else { None }).collect::<Vec<IpAddr>>()
-            }).unwrap_or(vec![]);
-            if let Some(x) = params.iter().find(|x| x.key == SvcType::IPV6) {
-                x.values.iter().for_each(|x| if let SvcParamValue::IPV6(addr) = x {
-                    addrs.push(IpAddr::V6(*addr))
-                })
-            }
-            let echo = params.iter().find(|x| x.key == SvcType::ECHO);
-            let echo = if let Some(echo) = echo && let Some(value) = echo.values.first() && let SvcParamValue::ECHO(x) = value {
-                EchConfig::from_bytes(&x[2..])?
-            } else { EchConfig::new() };
-            (alpn, addrs, echo)
-        } else { (vec![], vec![], EchConfig::new()) };
+        let answers = dns.into_answers();
+        // let answer = dns.answers().iter().find(|x| x.typ() == DnsType::HTTPS);
+        // let (alpn, addrs, echo) = if let Some(answer) = answer && let DNSValue::Https { params, .. } = answer.data() {
+        //     let alpn = params.iter().find(|x| x.typ == SvcType::ALPN).map(|x| {
+        //         x.values.iter().filter_map(|x| if let SvcParamValue::ALPN(alpn) = x {
+        //             Some(ALPN::from_slice(alpn.as_bytes()))
+        //         } else { None }).collect::<Vec<ALPN>>()
+        //     }).unwrap_or(vec![]);
+        //     let mut addrs = params.iter().find(|x| x.typ == SvcType::IPV4).map(|x| {
+        //         x.values.iter().filter_map(|x| if let SvcParamValue::IPV4(addr) = x {
+        //             Some(IpAddr::V4(*addr))
+        //         } else { None }).collect::<Vec<IpAddr>>()
+        //     }).unwrap_or(vec![]);
+        //     if let Some(x) = params.iter().find(|x| x.typ == SvcType::IPV6) {
+        //         x.values.iter().for_each(|x| if let SvcParamValue::IPV6(addr) = x {
+        //             addrs.push(IpAddr::V6(*addr))
+        //         })
+        //     }
+        //     let echo = params.iter().find(|x| x.typ == SvcType::ECHO);
+        //     let echo = if let Some(echo) = echo && let Some(value) = echo.values.first() && let SvcParamValue::ECHO(x) = value {
+        //         EchConfig::from_bytes(&x[2..])?
+        //     } else { EchConfig::new() };
+        //     (alpn, addrs, echo)
+        // } else { (vec![], vec![], EchConfig::new()) };
         Ok(DNSCache {
-            alpn,
-            addrs,
-            echo,
+            alpn: vec![],
+            addrs: vec![],
+            echo: EchConfig::default(),
             time: 0,
         })
     }
