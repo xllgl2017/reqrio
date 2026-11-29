@@ -1,16 +1,14 @@
 mod aead;
 mod kdf;
 
-use crate::dns::DNSError;
-use crate::{Buf, HashType, NamedCurve, Reader};
-pub use aead::Aead;
+use crate::{Buf, BufferError, HashType, NamedCurve, Reader};
 pub use kdf::KDF;
 use crate::hpke::HpkeSuite;
 #[cfg(debug_assertions)]
 use std::fmt::Debug;
 
+#[derive(Clone, Default)]
 #[cfg_attr(debug_assertions, derive(Debug))]
-#[allow(dead_code)]
 pub struct EchConfig {
     ver: u16,
     len: u16,
@@ -19,42 +17,28 @@ pub struct EchConfig {
 
 impl EchConfig {
     pub fn new() -> EchConfig {
-        EchConfig {
-            len: 0,
-            ver: 0,
-            content: HpkeKeyConfig {
-                config_id: 0,
-                kem_id: Kem::RESERVED,
-                key: Buf::default(),
-                ciphers: vec![],
-                max_name_len: 0,
-                name: "".to_string(),
-                ext_len: 0,
-            },
-        }
+        EchConfig::default()
     }
-    pub fn from_bytes(bytes: &[u8]) -> Result<EchConfig, DNSError> {
-        let mut reader = Reader::from_slice(bytes);
+    pub fn from_reader(reader: &mut Reader) -> Result<EchConfig, BufferError> {
         Ok(EchConfig {
             ver: reader.read_u16()?,
             len: reader.read_u16()?,
-            content: HpkeKeyConfig::from_reader(&mut reader)?,
+            content: HpkeKeyConfig::from_reader(reader)?,
         })
     }
+
+    pub fn ver(&self) -> u16 { self.ver }
 }
 
-#[allow(unused)]
-#[derive(PartialEq, Eq, Copy, Clone)]
+#[derive(Default, PartialEq, Eq, Copy, Clone)]
 pub struct Kem(u16);
 
-#[allow(unused)]
 impl Kem {
-    pub const RESERVED: Kem = Kem::new(0);
     pub const P256_HKDF_SHA256: Kem = Kem::new(0x0010);
     pub const P384_HKDF_SHA384: Kem = Kem::new(0x0011);
     pub const P521_HKDF_SHA512: Kem = Kem::new(0x0022);
     pub const X25519_HKDF_SHA256: Kem = Kem::new(0x0020);
-    pub const X448_HKDF_SHA512: Kem = Kem::new(0x0020);
+    pub const X448_HKDF_SHA512: Kem = Kem::new(0x0021);
 
     pub const fn hash_type(&self) -> HashType {
         match *self {
@@ -107,9 +91,8 @@ impl Debug for Kem {
     }
 }
 
-
+#[derive(Clone, Default)]
 #[cfg_attr(debug_assertions, derive(Debug))]
-#[allow(dead_code)]
 pub struct HpkeKeyConfig {
     config_id: u8,
     kem_id: Kem,
@@ -121,7 +104,7 @@ pub struct HpkeKeyConfig {
 }
 
 impl HpkeKeyConfig {
-    pub fn from_reader(reader: &mut Reader) -> Result<HpkeKeyConfig, DNSError> {
+    pub fn from_reader(reader: &mut Reader) -> Result<HpkeKeyConfig, BufferError> {
         let config_id = reader.read_u8()?;
         let kem_id = reader.read_u16()?;
         let key_len = reader.read_u16()?;

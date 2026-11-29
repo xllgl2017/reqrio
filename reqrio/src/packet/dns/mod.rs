@@ -1,35 +1,36 @@
-mod error;
 mod add;
 mod query;
 mod answer;
 mod authoritative;
-mod stream;
 mod domain;
 mod value;
 
-use crate::{rand, BufferError, Reader, Writer};
-use add::Additional;
+pub use add::Additional;
 use answer::DNSAnswer;
 use authoritative::Authoritative;
 use domain::Domain;
-pub use error::DNSError;
 use query::DNSQuery;
+use reqtls::{Buf, BufferError, Reader, Writer, rand};
 use std::fmt::{Debug, Formatter};
-use std::net::{Ipv4Addr, Ipv6Addr};
-pub use stream::{DNSCache, DNSStream};
-use value::{DNSValue, DnsType};
+pub use value::DNSValue;
+use value::DnsType;
 
 
-struct SvcType(u16);
-
+#[derive(Copy, Clone, PartialEq)]
+pub struct SvcType(u16);
+#[allow(unused)]
 impl SvcType {
-    const ALPN: u16 = 0x0001;
-    const IPV4: u16 = 0x0004;
-    const ECHO: u16 = 0x0005;
-    const IPV6: u16 = 0x0006;
+    pub const ALPN: SvcType = SvcType::new(0x0001);
+    pub const IPV4: SvcType = SvcType::new(0x0004);
+    pub const ECHO: SvcType = SvcType::new(0x0005);
+    pub const IPV6: SvcType = SvcType::new(0x0006);
 
-    fn spec(&self) -> &str {
-        match self.0 {
+    pub const fn new(val: u16) -> SvcType {
+        SvcType(val)
+    }
+
+    const fn spec(&self) -> &str {
+        match *self {
             SvcType::ALPN => "ALPN",
             SvcType::IPV4 => "IPv4",
             SvcType::ECHO => "Echo",
@@ -37,51 +38,38 @@ impl SvcType {
             _ => "Reserved"
         }
     }
-}
 
-impl From<u16> for SvcType {
-    fn from(value: u16) -> Self {
-        SvcType(value)
+    pub const fn inner(&self) -> u16 {
+        self.0
+    }
+
+    pub const fn into_inner(self) -> u16 {
+        self.0
     }
 }
 
+#[cfg(debug_assertions)]
 impl Debug for SvcType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}(0x{:x})", self.spec(), self.0)
     }
 }
 
-impl PartialEq<u16> for SvcType {
-    fn eq(&self, other: &u16) -> bool {
-        &self.0 == other
-    }
-}
-
-#[derive(Debug)]
-#[allow(clippy::upper_case_acronyms)]
-pub enum SvcParamValue<'a> {
-    ALPN(&'a str),
-    IPV4(Ipv4Addr),
-    ECHO(&'a [u8]),
-    IPV6(Ipv6Addr),
-}
-
 #[derive(Debug)]
 #[allow(dead_code)]
 pub struct SvcParam<'a> {
-    key: SvcType,
+    typ: SvcType,
     len: u16,
-    values: Vec<SvcParamValue<'a>>,
+    value: Buf<'a>,
 }
 
-impl<'b, 'a: 'b> SvcParam<'a> {
-    fn from_bytes(reader: &'b mut Reader<'a>) -> Result<SvcParam<'a>, DNSError> {
-        let key: SvcType = reader.read_u16()?.into();
-        let parse_len = reader.read_u16()?;
-        let mut value_len = parse_len as usize;
-        let mut values = vec![];
-        while value_len > 0 {
-            let value = match key.0 {
+impl<'a> SvcParam<'a> {
+    fn from_reader(reader: &mut Reader<'a>) -> Result<SvcParam<'a>, BufferError> {
+        let typ = SvcType::new(reader.read_u16()?);
+        let len = reader.read_u16()?;
+        /*
+         while value_len > 0 {
+            let value = match typ {
                 SvcType::ALPN => {
                     let len = reader.read_u8()? as usize;
                     value_len -= 1 + len;
@@ -89,8 +77,7 @@ impl<'b, 'a: 'b> SvcParam<'a> {
                 }
                 SvcType::IPV4 => {
                     value_len -= 4;
-                    let slice = reader.read_slice(4)?.try_into().map_err(DNSError::SliceError)?;
-                    SvcParamValue::IPV4(Ipv4Addr::from_octets(slice))
+                    SvcParamValue::IPV4(Ipv4Addr::from_bits(reader.read_u32_le()?))
                 }
                 SvcType::ECHO => {
                     let slice = reader.read_slice(value_len)?;
@@ -99,46 +86,66 @@ impl<'b, 'a: 'b> SvcParam<'a> {
                 }
                 SvcType::IPV6 => {
                     value_len -= 16;
-                    let slice = reader.read_slice(16)?.try_into().map_err(DNSError::SliceError)?;
+                    let slice = reader.read_slice(16)?.try_into()?;
                     SvcParamValue::IPV6(Ipv6Addr::from_octets(slice))
                 }
-                _ => return Err(DNSError::UnknownSvcType(key.0))
+                #[cfg(debug_assertions)]
+                _ => unreachable!("unknown svc typ-{:?}", typ),
+                #[cfg(not(debug_assertions))]
+                _ => continue,
             };
             values.push(value);
         }
+         */
         Ok(SvcParam {
-            key,
-            len: parse_len,
-            values,
+            typ,
+            len,
+            value: Buf::new_ref(reader.read_slice(len as usize)?),
         })
+    }
+
+    pub const fn typ(&self) -> SvcType {
+        self.typ
+    }
+
+    pub fn value(&self) -> &Buf<'a> {
+        &self.value
     }
 }
 
 
+#[derive(Copy, Clone, PartialEq)]
 struct ReplyCode(u8);
 
 impl ReplyCode {
-    const NO_ERROR: u8 = 0;
-    const NO_SUCH_NAME: u8 = 3;
+    const NO_ERROR: ReplyCode = ReplyCode::new(0);
+    const NO_SUCH_NAME: ReplyCode = ReplyCode::new(3);
 
-    fn spec(&self) -> &str {
-        match self.0 {
-            ReplyCode::NO_ERROR => "NO_ERROR",
-            ReplyCode::NO_SUCH_NAME => "NO_SUCH_NAME",
+    pub const fn new(val: u8) -> ReplyCode {
+        ReplyCode(val)
+    }
+
+    const fn spec(&self) -> &str {
+        match *self {
+            ReplyCode::NO_ERROR => "NoError",
+            ReplyCode::NO_SUCH_NAME => "NoSuchName",
             _ => "Reserved"
         }
     }
-}
 
-impl Debug for ReplyCode {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}(0x{:x})", self.spec(), self.0)
+    pub const fn inner(&self) -> u8 {
+        self.0
+    }
+
+    pub const fn into_inner(self) -> u8 {
+        self.0
     }
 }
 
-impl From<u8> for ReplyCode {
-    fn from(code: u8) -> Self {
-        ReplyCode(code)
+#[cfg(debug_assertions)]
+impl Debug for ReplyCode {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}(0x{:x})", self.spec(), self.0)
     }
 }
 
@@ -158,7 +165,7 @@ struct DNSFlag {
 }
 
 impl DNSFlag {
-    pub fn from_bytes(bytes: &[u8]) -> Self {
+    pub fn from_reader(bytes: &[u8]) -> Self {
         DNSFlag {
             resp: bytes[0] & 0b1000_0000 == 0b1000_0000,
             opcode: bytes[0] & 0b111_1000,
@@ -169,7 +176,7 @@ impl DNSFlag {
             z: bytes[1] & 0b100_0000 == 0b100_0000,
             answer_authenticated: bytes[1] & 0b10_0000 == 0b10_0000,
             non_authenticated: bytes[1] & 0b1_0000 == 0b1_0000,
-            reply_code: (bytes[1] & 0b1111).into(),
+            reply_code: ReplyCode::new(bytes[1] & 0b1111),
         }
     }
 
@@ -187,31 +194,26 @@ impl DNSFlag {
     }
 }
 
+#[derive(Copy, Clone, PartialEq)]
 struct DNSClass(u16);
 
 impl DNSClass {
-    const IN: u16 = 0x0001;
+    const IN: DNSClass = DNSClass::new(0x0001);
 
-    fn spec(&self) -> &str {
-        match self.0 {
+    pub const fn new(val: u16) -> DNSClass {
+        DNSClass(val)
+    }
+
+    const fn spec(&self) -> &str {
+        match *self {
             DNSClass::IN => "IN",
             _ => "Reserved"
         }
     }
 
-    pub fn into_inner(self) -> u16 { self.0 }
-}
+    pub const fn inner(&self) -> u16 { self.0 }
 
-impl From<&[u8]> for DNSClass {
-    fn from(bytes: &[u8]) -> Self {
-        DNSClass(u16::from_be_bytes([bytes[0], bytes[1]]))
-    }
-}
-
-impl From<u16> for DNSClass {
-    fn from(code: u16) -> Self {
-        DNSClass(code)
-    }
+    pub const fn into_inner(self) -> u16 { self.0 }
 }
 
 impl Debug for DNSClass {
@@ -269,11 +271,11 @@ impl<'a> DNS<'a> {
         self.adds.push(add);
     }
 
-    pub fn from_bytes(reader: &'a [u8]) -> Result<DNS<'a>, DNSError> {
+    pub fn from_bytes(reader: &'a [u8]) -> Result<DNS<'a>, BufferError> {
         let mut reader = Reader::from_slice(reader);
-        if reader.size() < 12 { return Err(DNSError::Buffer(BufferError::Insufficient)); }
+        if reader.size() < 12 { return Err(BufferError::Insufficient); }
         let tid = reader.read_u16().unwrap();
-        let flag = DNSFlag::from_bytes(reader.read_slice(2).unwrap());
+        let flag = DNSFlag::from_reader(reader.read_slice(2).unwrap());
         reader.set_position(4);
         let questions = reader.read_u16().unwrap();
         let answer = reader.read_u16().unwrap();
@@ -291,7 +293,7 @@ impl<'a> DNS<'a> {
         //answer
         let mut answers = vec![];
         for _ in 0..answer {
-            let answer = DNSAnswer::from_bytes(&mut reader).unwrap();
+            let answer = DNSAnswer::from_reader(&mut reader).unwrap();
             answers.push(answer)
         }
 
@@ -299,7 +301,7 @@ impl<'a> DNS<'a> {
         let mut authorities = vec![];
 
         for _ in 0..authority {
-            let authority = Authoritative::from_bytes(&mut reader).unwrap();
+            let authority = Authoritative::from_reader(&mut reader).unwrap();
             authorities.push(authority)
         }
         //add
@@ -307,7 +309,7 @@ impl<'a> DNS<'a> {
 
         for _ in 0..additional {
             // println!("222={:x?}", &reader[reader.position()..]);
-            let add = Additional::from_bytes(&mut reader).unwrap();
+            let add = Additional::from_reader(&mut reader).unwrap();
             // println!("{:#?}", add);
             adds.push(add)
         }
@@ -344,12 +346,17 @@ impl<'a> DNS<'a> {
     pub fn answers(&self) -> &Vec<DNSAnswer<'a>> {
         &self.answers
     }
+
+    pub fn into_answers(self) -> Vec<DNSAnswer<'a>> {
+        self.answers
+    }
 }
 
 
 #[cfg(test)]
 mod tests {
-    use crate::dns::DNS;
+    use crate::hex;
+    use crate::packet::dns::DNS;
 
     #[test]
     fn test_query() {
@@ -396,6 +403,14 @@ mod tests {
         println!("{:#?}", dns);
 
         let data = "3c4a81800001000100000000036170690667697468756203636f6d0000010001c00c000100010000017c000414cdf3a8";
+        let bytes = hex::decode(data).unwrap();
+        let dns = DNS::from_bytes(&bytes).unwrap();
+        println!("{:#?}", dns);
+    }
+
+    #[test]
+    fn test_packet() {
+        let data = "ceb3818000010002000500180663727970746f0a636c6f7564666c61726503636f6d0000410001c00c0041000100000258008500010000010003026832000400086812068968120789000500470045fe0d00415d00200020bc1fde6579e0b4ba9259e26999292f8612b8c2085b9ac37d3984a3b0aaf1602c0004000100010012636c6f7564666c6172652d6563682e636f6d0000000600202606470000000000000000006812068926064700000000000000000068120789c00c002e000100000258006900410d030000012c6b0d9aa96b0adb8986c90663727970746f0a636c6f7564666c61726503636f6d0068e1d8cdbe6a243abdc206b9a9d63394599d1bfb576c915a957cc890caf4ff676678d142cea45422150ef41bf030d80f615290f365321900af40c2878ff56ea1c0dd00020001000001e90006036e7335c0ddc0dd00020001000001e90006036e7336c0ddc0dd00020001000001e90006036e7333c0ddc0dd00020001000001e90006036e7334c0ddc0dd00020001000001e90006036e7337c0ddc15d000100010000012f0004a29f0021c15d000100010000012f0004a29f07e2c13900010001000001bf0004a29f0209c13900010001000001bf0004a29f0937c16f00010001000001660004a29f0121c16f00010001000001660004a29f0837c14b00010001000000bc0004a29f030bc14b00010001000000bc0004a29f0506c18100010001000000e60004a29f0408c18100010001000000e60004a29f0606c15d001c00010000012f00102400cb002049000100000000a29f0021c15d001c00010000012f00102400cb002049000100000000a29f07e2c139001c00010000018800102400cb002049000100000000a29f0209c139001c00010000018800102400cb002049000100000000a29f0937c16f001c0001000001e900102400cb002049000100000000a29f0121c16f001c0001000001e900102400cb002049000100000000a29f0837c14b001c0001000000ba00102400cb002049000100000000a29f030bc14b001c0001000000ba00102400cb002049000100000000a29f0506c181001c0001000000e600102400cb002049000100000000a29f0408c181001c0001000000e600102400cb002049000100000000a29f0606c15d002e00010000012f006200010d03000151516b0d99966b0ada7686c90a636c6f7564666c61726503636f6d00236834a47a72fbee11384445014abeeb3b755af6df82708fd7fb3e8d021aef19af98288778f1ecf2ef4c94bc154f36c4c19f77fc4ac9054b06a5dc6a0d3d3537c15d002e00010000012f0062001c0d03000151516b0d99966b0ada7686c90a636c6f7564666c61726503636f6d00aa161f9af281868bcad57787a2444d15a9d85195f31f2a29f2270853ec6863c731aca009dbe91df21af573051ddbf53185dc1c183fc5e7d1c92a158db0149b98c139002e0001000001bf006200010d03000151516b0d9a276b0adb0786c90a636c6f7564666c61726503636f6d007994f8d1677e1e5c6af2de65236b8a85ca0f670b49072e3c662b4cd796178288fb3a61d5bb2f83d0c7a9fa5a48feb16c164a09d0ecf678769b09e4ff73fba7d500002904d0000080000000";
         let bytes = hex::decode(data).unwrap();
         let dns = DNS::from_bytes(&bytes).unwrap();
         println!("{:#?}", dns);
