@@ -14,7 +14,7 @@ unsafe extern "C" {
 
 
 
-
+#[allow(unused)]
 #[repr(u8)]
 #[derive(Copy, Clone, PartialEq)]
 pub enum HpkeMode {
@@ -23,11 +23,12 @@ pub enum HpkeMode {
     Auth = 2,
     AuthPsk = 3,
 }
-
+#[allow(unused)]
 pub struct Hpke {
     mode: HpkeMode,
     suite: &'static HpkeSuite,
 }
+#[allow(unused)]
 impl Hpke {
     pub const fn new(mode: HpkeMode, suite: &'static HpkeSuite) -> Hpke {
         Hpke { mode, suite }

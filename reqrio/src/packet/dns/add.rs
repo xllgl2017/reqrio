@@ -1,11 +1,11 @@
 use std::fmt::Debug;
 use reqtls::{BufferError, Reader, Writer};
 use crate::hex;
-use super::{DNSClass, DNSError, Domain, DNSValue, DnsType};
+use super::{DNSClass, Domain, DNSValue, DnsType};
 
 #[derive(PartialEq)]
 pub struct AddOptionCode(u16);
-
+#[allow(unused)]
 impl AddOptionCode {
     const COOKIE: AddOptionCode = AddOptionCode::new(0x000a);
 
@@ -91,7 +91,7 @@ impl<'b, 'a: 'b> Additional<'a> {
     pub fn new_opt(cookie: &'a [u8]) -> Additional<'a> {
         Additional {
             name: Domain::new(""),
-            typ: DnsType::OPT.into(),
+            typ: DnsType::OPT,
             class: DNSClass(4096),
             live_sec: 0,
             data_len: 0,
@@ -99,7 +99,7 @@ impl<'b, 'a: 'b> Additional<'a> {
         }
     }
 
-    pub fn from_reader(reader: &'b mut Reader<'a>) -> Result<Additional<'a>, DNSError> {
+    pub fn from_reader(reader: &'b mut Reader<'a>) -> Result<Additional<'a>, BufferError> {
         let name = Domain::from_reader(reader)?;
         let typ =DnsType::new(reader.read_u16()?);
         let class=DNSClass::new(reader.read_u16()?);

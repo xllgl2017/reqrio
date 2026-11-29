@@ -1,7 +1,7 @@
 use super::SvcParam;
 use super::add::AddOption;
 use super::domain::Domain;
-use reqtls::{BufferError, Reader, Writer};
+use reqtls::{Buf, BufferError, Reader, Writer};
 use std::fmt::Debug;
 use std::net::{Ipv4Addr, Ipv6Addr};
 
@@ -23,6 +23,7 @@ impl DnsType {
     pub const AAAA: DnsType = DnsType::new(0x001c);
     ///
     pub const OPT: DnsType = DnsType::new(0x0029);
+    pub const RRSIG: DnsType = DnsType::new(0x002e);
     ///Https specific service endpoints
     pub const HTTPS: DnsType = DnsType::new(0x0041);
 
@@ -46,6 +47,7 @@ impl DnsType {
             DnsType::AAAA => "AAAA",
             DnsType::OPT => "OPT",
             DnsType::HTTPS => "HTTPS",
+            DnsType::RRSIG => "RRSIG",
             _ => "Reserved"
         }
     }
@@ -57,27 +59,38 @@ impl Debug for DnsType {
     }
 }
 
-
 #[cfg_attr(debug_assertions, derive(Debug))]
 pub enum DNSValue<'a> {
     A(Ipv4Addr),
     NS(Domain<'a>),
     CName(Domain<'a>),
-    Soa {
-        primary_name: Domain<'a>,
-        authority: Domain<'a>,
-        serial_number: u32,
-        refresh_interval: u32,
-        retry_interval: u32,
-        expire_limit: u32,
-        min_ttl: u32,
-    },
+    Soa(Buf<'a>),
+    // {
+    //     primary_name: Domain<'a>,
+    //     authority: Domain<'a>,
+    //     serial_number: u32,
+    //     refresh_interval: u32,
+    //     retry_interval: u32,
+    //     expire_limit: u32,
+    //     min_ttl: u32,
+    // },
     AAAA(Ipv6Addr),
     OPT(AddOption<'a>),
     Https {
         priority: u16,
         target: Domain<'a>,
         params: Vec<SvcParam<'a>>,
+    },
+    RRSIG {
+        covered: u16,
+        alg: u8,
+        labels: u8,
+        ttl: u32,
+        sign_expire: u32,
+        sign_incept: u32,
+        tag: u16,
+        domain: Domain<'a>,
+        sign: Buf<'a>,
     },
     Null,
 }
@@ -96,17 +109,18 @@ impl<'b, 'a: 'b> DNSValue<'a> {
             DnsType::NS => Ok(DNSValue::NS(Domain::from_reader(reader)?)),
             DnsType::CNAME => Ok(DNSValue::CName(Domain::from_reader(reader)?)),
             DnsType::SOA => {
-                let primary_name = Domain::from_reader(reader)?;
-                let authority = Domain::from_reader(reader)?;
-                Ok(DNSValue::Soa {
-                    primary_name,
-                    authority,
-                    serial_number: reader.read_u32()?,
-                    refresh_interval: reader.read_u32()?,
-                    retry_interval: reader.read_u32()?,
-                    expire_limit: reader.read_u32()?,
-                    min_ttl: reader.read_u32()?,
-                })
+                Ok(DNSValue::Soa(Buf::new_ref(reader.read_slice(len)?)))
+                // let primary_name = Domain::from_reader(reader)?;
+                // let authority = Domain::from_reader(reader)?;
+                // Ok(DNSValue::Soa {
+                //     primary_name,
+                //     authority,
+                //     serial_number: reader.read_u32()?,
+                //     refresh_interval: reader.read_u32()?,
+                //     retry_interval: reader.read_u32()?,
+                //     expire_limit: reader.read_u32()?,
+                //     min_ttl: reader.read_u32()?,
+                // })
             }
             DnsType::AAAA => Ok(DNSValue::AAAA(Ipv6Addr::from_octets(reader.read_slice(16)?.try_into().map_err(|_| BufferError::Insufficient)?))),
             DnsType::OPT => {
@@ -125,6 +139,29 @@ impl<'b, 'a: 'b> DNSValue<'a> {
                     priority,
                     target,
                     params,
+                })
+            }
+            DnsType::RRSIG => {
+                let start = reader.position();
+                let covered = reader.read_u16().unwrap();
+                let alg = reader.read_u8().unwrap();
+                let labels = reader.read_u8().unwrap();
+                let ttl = reader.read_u32().unwrap();
+                let sign_expire = reader.read_u32().unwrap();
+                let sign_incept = reader.read_u32().unwrap();
+                let tag = reader.read_u16().unwrap();
+                let domain = Domain::from_reader(reader).unwrap();
+                let sign = Buf::new_ref(reader.read_slice(start + len - reader.position())?);
+                Ok(DNSValue::RRSIG {
+                    covered,
+                    alg,
+                    labels,
+                    ttl,
+                    sign_expire,
+                    sign_incept,
+                    tag,
+                    domain,
+                    sign,
                 })
             }
             _ => unreachable!("unknown dns-{:?}", typ)

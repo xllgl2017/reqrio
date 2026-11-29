@@ -141,6 +141,7 @@ impl QUICKey {
 }
 
 #[cfg_attr(debug_assertions, derive(Debug))]
+#[allow(unused)]
 pub(crate) struct EchKey {
     key: [u8; 32],
     key_size: usize,
@@ -150,6 +151,7 @@ pub(crate) struct EchKey {
     exp_size: usize,
 }
 
+#[allow(unused)]
 impl EchKey {
     pub fn new(suite: &HpkeSuite) -> EchKey {
         EchKey {

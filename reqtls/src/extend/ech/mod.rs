@@ -7,8 +7,8 @@ use crate::hpke::HpkeSuite;
 #[cfg(debug_assertions)]
 use std::fmt::Debug;
 
+#[derive(Clone, Default)]
 #[cfg_attr(debug_assertions, derive(Debug))]
-#[derive(Default)]
 pub struct EchConfig {
     ver: u16,
     len: u16,
@@ -19,27 +19,26 @@ impl EchConfig {
     pub fn new() -> EchConfig {
         EchConfig::default()
     }
-    pub fn from_bytes(bytes: &[u8]) -> Result<EchConfig, BufferError> {
-        let mut reader = Reader::from_slice(bytes);
+    pub fn from_reader(reader: &mut Reader) -> Result<EchConfig, BufferError> {
         Ok(EchConfig {
             ver: reader.read_u16()?,
             len: reader.read_u16()?,
-            content: HpkeKeyConfig::from_reader(&mut reader)?,
+            content: HpkeKeyConfig::from_reader(reader)?,
         })
     }
+
+    pub fn ver(&self) -> u16 { self.ver }
 }
 
 #[derive(Default, PartialEq, Eq, Copy, Clone)]
 pub struct Kem(u16);
 
-#[allow(unused)]
 impl Kem {
-    pub const RESERVED: Kem = Kem::new(0);
     pub const P256_HKDF_SHA256: Kem = Kem::new(0x0010);
     pub const P384_HKDF_SHA384: Kem = Kem::new(0x0011);
     pub const P521_HKDF_SHA512: Kem = Kem::new(0x0022);
     pub const X25519_HKDF_SHA256: Kem = Kem::new(0x0020);
-    pub const X448_HKDF_SHA512: Kem = Kem::new(0x0020);
+    pub const X448_HKDF_SHA512: Kem = Kem::new(0x0021);
 
     pub const fn hash_type(&self) -> HashType {
         match *self {
@@ -92,8 +91,8 @@ impl Debug for Kem {
     }
 }
 
+#[derive(Clone, Default)]
 #[cfg_attr(debug_assertions, derive(Debug))]
-#[derive(Default)]
 pub struct HpkeKeyConfig {
     config_id: u8,
     kem_id: Kem,
@@ -114,7 +113,6 @@ impl HpkeKeyConfig {
         let mut ciphers = Vec::with_capacity(cipher_len as usize);
         for _ in (0..cipher_len).step_by(4) {
             ciphers.push(HpkeSuite::find(kem_id, reader.read_u16()?, reader.read_u16()?));
-
         }
         let max_name_len = reader.read_u8()?;
         let name_len = reader.read_u8()?;

@@ -11,6 +11,7 @@ mod read;
 mod write;
 mod connect;
 mod message;
+mod dns;
 
 use crate::stream::connect::{ConnState, HTTPStreamConnect, TlsConnecting};
 use crate::stream::read::StreamRead;
@@ -157,14 +158,15 @@ impl HTTPStream {
             #[cfg(feature = "quic")]
             h3 if h3 == ALPN::HTTP30 => {
                 let socket = std::net::UdpSocket::bind("0.0.0.0:0")?;
-                let addr = param.url.addr().socket_addr(false)?;
-                let stream = QUICStream::connect(socket, addr, config, param.timeout.clone());
+                let (peer_addr,_ech)=dns::get_dns_sync(param.url.addr(), param.ech)?;
+                let stream = QUICStream::connect(socket, peer_addr, config, param.timeout.clone());
                 *self = Stream::connect_quic(finger.h3(), stream).wait()?;
                 Ok(ALPN::HTTP30)
             }
             _ => {
                 let _ = self.stream_mut().and_then(|stream| stream.shutdown().wait());
-                let addr = param.proxy.socket_addr(param.url.addr(), false)?;
+                let (peer_addr, _ech) = dns::get_dns_sync(param.url.addr(), param.ech)?;
+                let addr = param.proxy.socket_addr(peer_addr)?;
                 let stream = std::net::TcpStream::connect_timeout(&addr, param.timeout.connect())?;
                 stream.set_read_timeout(Some(param.timeout.read()))?;
                 stream.set_write_timeout(Some(param.timeout.write()))?;
@@ -205,14 +207,15 @@ impl HTTPStream {
             #[cfg(feature = "quic")]
             h3 if h3 == ALPN::HTTP30 => {
                 let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await?;
-                let addr = param.url.addr().socket_addr(false)?;
-                let stream = QUICStream::connect(socket, addr, config, param.timeout.clone());
+                let (peer_addr,_ech)=dns::get_dns_async(param.url.addr(), param.ech).await?;
+                let stream = QUICStream::connect(socket, peer_addr, config, param.timeout.clone());
                 *self = Stream::connect_quic(finger.h3(), stream).await?;
                 Ok(ALPN::HTTP30)
             }
             _ => {
                 if let Ok(stream) = self.stream_mut() { let _ = stream.shutdown().await; }
-                let addr = param.proxy.socket_addr(param.url.addr(), false)?;
+                let (peer_addr, _ech) = dns::get_dns_async(param.url.addr(), param.ech).await?;
+                let addr = param.proxy.socket_addr_async(peer_addr).await?;
                 let connect = tokio::net::TcpStream::connect(addr);
                 let stream = tokio::time::timeout(param.timeout.connect(), connect).await
                     .or(Err(TimeError::ConnectTimeout))??;

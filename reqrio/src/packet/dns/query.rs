@@ -1,4 +1,4 @@
-use super::{DNSClass, DNSError, DnsType, Domain};
+use super::{DNSClass, DnsType, Domain};
 use std::fmt::Debug;
 use reqtls::{BufferError, Reader, Writer};
 
@@ -19,7 +19,7 @@ impl<'a> DNSQuery<'a> {
         }
     }
 
-    pub fn from_bytes<'b>(reader: &'b mut Reader<'a>) -> Result<DNSQuery<'a>, DNSError> {
+    pub fn from_bytes<'b>(reader: &'b mut Reader<'a>) -> Result<DNSQuery<'a>, BufferError> {
         let name = Domain::from_reader(reader).unwrap();
         Ok(DNSQuery {
             name,
