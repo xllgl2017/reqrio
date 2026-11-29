@@ -23,7 +23,7 @@ pub(crate) enum QId {
     AId(u64),
 }
 
-#[derive(Debug)]
+#[cfg_attr(debug_assertions, derive(Debug))]
 pub(crate) struct Queue {
     pub(crate) bid: u64,
     pub(crate) fin: bool,
@@ -189,6 +189,7 @@ impl<S> QUICStream<S> {
                         let range_end = start - range.gap - 2;
                         start = range_end - range.range;
                         for ack in start..range_end + 1 {
+                            self.conn.recv_nums_mut().remove(ack);
                             if let Some(buffer) = self.wait_ack.remove(&ack) {
                                 self.idle_buffer.push((self.buffer_size.wrapping_add(1), buffer))
                             }
