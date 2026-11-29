@@ -2,20 +2,20 @@ use std::io;
 use crate::stream::Stream;
 use crate::*;
 use std::io::Write;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::pin::Pin;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::task::{Context, Poll};
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use tokio::io::AsyncWrite;
 
 #[must_use = "do nothing unless `.wait()/.await`"]
 pub struct BufWriting<'a, S> {
     pub(crate) stream: &'a mut S,
     pub(crate) buf: &'a mut Writer,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) timeout: &'a mut Timeout,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) timeout_reset: bool,
 }
 
@@ -29,7 +29,7 @@ impl<'a, S: Write> BufWriting<'a, S> {
         Ok(())
     }
 }
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a, S: AsyncWrite + Unpin> Future for BufWriting<'a, S> {
     type Output = io::Result<()>;
 
@@ -70,7 +70,7 @@ impl<'a> StreamWrite<'a> {
                 Stream::NonConnection => return Err(io::ErrorKind::NotConnected.into()),
                 Stream::SyncHttp(stream) => stream,
                 Stream::SyncHttps(stream) => stream,
-                #[cfg(feature = "aync")]
+                #[cfg(feature = "async")]
                 _ => unreachable!(),
             };
             stream.write_all(self.buf.filled())?;
@@ -80,7 +80,7 @@ impl<'a> StreamWrite<'a> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a> Future for StreamWrite<'a> {
     type Output = io::Result<()>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -116,13 +116,13 @@ impl<'a> StreamShutdown<'a> {
             Stream::NonConnection => Err(io::ErrorKind::NotConnected.into()),
             Stream::SyncHttp(stream) => stream.shutdown(),
             Stream::SyncHttps(stream) => stream.shutdown(),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             _ => unreachable!(),
         }
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a> Future for StreamShutdown<'a> {
     type Output = io::Result<()>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {

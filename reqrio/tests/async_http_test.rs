@@ -1,4 +1,4 @@
-#![cfg(feature = "aync")]
+#![cfg(feature = "async")]
 mod async_http;
 
 use reqrio::{AcReq, HttpStatus, Method, ReqExt, Timeout};

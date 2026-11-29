@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::time::Duration;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use reqrio::*;
 
@@ -44,7 +44,7 @@ fn gen_server_cert(ca: &[u8], key: &[u8]) -> (Vec<u8>, Vec<u8>) {
 }
 
 
-#[cfg(all(feature = "aync", test))]
+#[cfg(all(feature = "async", test))]
 fn aync_server(ca: &[u8], cert: &[u8], key: &[u8]) {
     let mut cert = vec![Certificate::from_der(cert).unwrap()];
     let key = RsaKey::from_pri_der(key).unwrap();
@@ -117,6 +117,6 @@ fn test_server() {
     let (ca_cert, ca_key) = gen_ca();
     let (server_cert, server_key) = gen_server_cert(ca_cert.as_slice(), ca_key.as_slice());
     sync_server(ca_cert.as_slice(), server_cert.as_slice(), server_key.as_slice());
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     aync_server(ca_cert.as_slice(), server_cert.as_slice(), server_key.as_slice());
 }

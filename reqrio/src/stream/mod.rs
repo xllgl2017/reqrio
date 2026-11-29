@@ -49,11 +49,11 @@ pub enum HTTPStream {
     SyncH2(HTTP2Stream),
     #[cfg(feature = "quic")]
     SyncH3(HTTP3Stream<std::net::UdpSocket>),
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     AsyncH1(HTTP1Stream),
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     AsyncH2(HTTP2Stream),
-    #[cfg(all(feature = "aync", feature = "quic"))]
+    #[cfg(all(feature = "async", feature = "quic"))]
     AsyncH3(HTTP3Stream<tokio::net::UdpSocket>),
 }
 
@@ -65,11 +65,11 @@ impl HTTPStream {
             HTTPStream::SyncH2(h2) => h2.stream().scheme(),
             #[cfg(feature = "quic")]
             HTTPStream::SyncH3(_) => Some(Scheme::Https),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             HTTPStream::AsyncH1(h1) => h1.stream().scheme(),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             HTTPStream::AsyncH2(h2) => h2.stream().scheme(),
-            #[cfg(all(feature = "aync", feature = "quic"))]
+            #[cfg(all(feature = "async", feature = "quic"))]
             HTTPStream::AsyncH3(_) => Some(Scheme::Https),
         }
     }
@@ -81,11 +81,11 @@ impl HTTPStream {
             HTTPStream::SyncH2(h2) => Ok(h2.into_stream()),
             #[cfg(feature = "quic")]
             HTTPStream::SyncH3(_) => Err("use `QUICStreamS`".into()),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             HTTPStream::AsyncH1(h1) => Ok(h1.into_stream()),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             HTTPStream::AsyncH2(h2) => Ok(h2.into_stream()),
-            #[cfg(all(feature = "aync", feature = "quic"))]
+            #[cfg(all(feature = "async", feature = "quic"))]
             HTTPStream::AsyncH3(_) => Err("use `HTTPStreamA`".into()),
         }
     }
@@ -97,11 +97,11 @@ impl HTTPStream {
             HTTPStream::SyncH2(h2) => Ok(h2.stream_mut()),
             #[cfg(feature = "quic")]
             HTTPStream::SyncH3(_) => Err(io::Error::other("use `QUICStreamS`")),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             HTTPStream::AsyncH1(h1) => Ok(h1.stream_mut()),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             HTTPStream::AsyncH2(h2) => Ok(h2.stream_mut()),
-            #[cfg(all(feature = "aync", feature = "quic"))]
+            #[cfg(all(feature = "async", feature = "quic"))]
             HTTPStream::AsyncH3(_) => Err(io::Error::other("use `HTTPStreamA`")),
         }
     }
@@ -113,11 +113,11 @@ impl HTTPStream {
             HTTPStream::SyncH2(h2) => h2.stream().tls_session(),
             #[cfg(feature = "quic")]
             HTTPStream::SyncH3(_) => None,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             HTTPStream::AsyncH1(h1) => h1.stream().tls_session(),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             HTTPStream::AsyncH2(h2) => h2.stream().tls_session(),
-            #[cfg(all(feature = "aync", feature = "quic"))]
+            #[cfg(all(feature = "async", feature = "quic"))]
             HTTPStream::AsyncH3(_) => None,
         }
     }
@@ -132,7 +132,7 @@ impl HTTPStream {
             HTTPStream::SyncH2(h2) => h2.send_sync(param),
             #[cfg(feature = "quic")]
             HTTPStream::SyncH3(h3) => h3.send(param),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             _ => Err("invalid sync stream".into()),
         }
     }
@@ -144,7 +144,7 @@ impl HTTPStream {
             HTTPStream::SyncH2(h2) => h2.recv_sync(responses),
             #[cfg(feature = "quic")]
             HTTPStream::SyncH3(h3) => h3.recv(responses),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             _ => Err("invalid sync stream".into()),
         }
     }
@@ -173,7 +173,7 @@ impl HTTPStream {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl HTTPStream {
     pub(crate) async fn send_async(&mut self, param: SendParam<'_>) -> HlsResult<u64> {
         match self {
@@ -228,9 +228,9 @@ pub enum Stream {
     SyncHttp(ProxyStream<std::net::TcpStream>),
     SyncHttps(TlsStream<ProxyStream<std::net::TcpStream>>),
     // Asynchronous
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     AsyncHttp(ProxyStream<tokio::net::TcpStream>),
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     AsyncHttps(TlsStream<ProxyStream<tokio::net::TcpStream>>),
 }
 
@@ -240,9 +240,9 @@ impl Stream {
             Stream::NonConnection => None,
             Stream::SyncHttp(_) => Some(Scheme::Http),
             Stream::SyncHttps(_) => Some(Scheme::Https),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             Stream::AsyncHttp(_) => Some(Scheme::Http),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             Stream::AsyncHttps(_) => Some(Scheme::Https),
         }
     }
@@ -250,7 +250,7 @@ impl Stream {
     pub fn tls_session(&self) -> Option<&TlsSession> {
         match self {
             Stream::SyncHttps(s) => Some(s.connection().session()),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             Stream::AsyncHttps(s) => Some(s.connection().session()),
             _ => None
         }
@@ -259,13 +259,13 @@ impl Stream {
     pub fn tls_conn(&self) -> Option<&Connection> {
         match self {
             Stream::SyncHttps(s) => Some(s.connection()),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             Stream::AsyncHttps(s) => Some(s.connection()),
             _ => None
         }
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub fn timeout(&self) -> &Timeout {
         match self {
             Stream::NonConnection => unreachable!(),
@@ -307,14 +307,14 @@ impl Stream {
                 config: Config::Client(config),
                 state: ConnState::Connected,
                 app_buf: Writer::with_capacity(32876),
-                #[cfg(feature = "aync")]
+                #[cfg(feature = "async")]
                 timeout_reset: false,
             },
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             proxy_connected: false,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             stream: Stream::NonConnection,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             tls_connected: false,
         }
     }
@@ -324,11 +324,11 @@ impl Stream {
         QUICStreamConnect {
             h3_finger,
             conn: Some(stream),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             stream: None,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             offset: 0,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             connected: false,
         }
     }
@@ -340,21 +340,21 @@ impl io::Read for Stream {
             Stream::NonConnection => return Err(io::Error::from(io::ErrorKind::NotConnected)),
             Stream::SyncHttp(stream) => stream,
             Stream::SyncHttps(stream) => stream,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             _ => unreachable!(),
         };
         stream.read(buf)
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl tokio::io::AsyncRead for Stream {
     fn poll_read(self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>, buf: &mut tokio::io::ReadBuf<'_>) -> std::task::Poll<io::Result<()>> {
         let stream: &mut (dyn tokio::io::AsyncRead + Unpin) = match self.get_mut() {
             Stream::NonConnection => return std::task::Poll::Ready(Err(io::Error::from(io::ErrorKind::NotConnected))),
             Stream::AsyncHttp(stream) => stream,
             Stream::AsyncHttps(stream) => stream,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             _ => unreachable!(),
         };
         tokio::io::AsyncRead::poll_read(std::pin::Pin::new(stream), cx, buf)

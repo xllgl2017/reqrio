@@ -14,6 +14,8 @@ use reqtls::*;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::ops::Range;
+#[cfg(feature = "async")]
+use std::task::{Context, Poll};
 
 #[derive(Debug, PartialEq, Eq, Hash, Copy, Clone)]
 pub(crate) enum QId {
@@ -60,9 +62,12 @@ pub struct QUICStream<S> {
 
 
 impl<S> QUICStream<S> {
-    pub fn connect(socket: S, remote_addr: SocketAddr, config: ClientConfig<'_>, timeout: Timeout) -> QUICConnect<'_, S> {
+    #[cfg_attr(not(feature = "async"), allow(unused_mut))]
+    pub fn connect(socket: S, remote_addr: SocketAddr, config: ClientConfig<'_>, mut timeout: Timeout) -> QUICConnect<'_, S> {
         let session = config.session.clone().unwrap_or_default();
         let key_log = config.key_log.clone();
+        #[cfg(feature = "async")]
+        timeout.reset_connect();
         QUICConnect {
             state: QUICConnState::Connecting(Box::new(QUICStream {
                 socket,
@@ -88,8 +93,6 @@ impl<S> QUICStream<S> {
             })),
             config: Config::Client(config),
             sent_hello: false,
-            #[cfg(feature = "aync")]
-            timeout_reset: false,
         }
     }
 
@@ -120,15 +123,10 @@ impl<S> QUICStream<S> {
     }
 
     pub fn read_next_packet(&mut self) -> QUICPacketRead<'_, S> {
+        #[cfg(feature = "async")]
+        self.timeout.reset_read();
         QUICPacketRead {
-            socket: &mut self.socket,
-            buffer: &mut self.udp_read_buffer,
-            packet_offsets: &mut self.packet_offsets,
-            current: self.current,
-            #[cfg(feature = "aync")]
-            timeout: &mut self.timeout,
-            #[cfg(feature = "aync")]
-            timeout_reset: false,
+            stream: self
         }
     }
 
@@ -145,6 +143,7 @@ impl<S> QUICStream<S> {
     }
 
     fn handle_packet(&mut self, mut off: Range<usize>) -> Result<(), QUICError> {
+        let mut idle_buffer = self.alloc_buffer();
         let mut reader = Reader::from_slice(self.udp_read_buffer.slice(off.clone()));
         let mut packet = QUICPacket::from_reader(&mut reader)?;
         if packet.flag().packet_type() == PacketType::Initial {
@@ -157,13 +156,7 @@ impl<S> QUICStream<S> {
         if self.conn.dcid != packet.sc_id().as_ref() && !packet.sc_id().as_ref().is_empty() {
             self.conn.dcid = packet.sc_id().to_vec();
         }
-        let (bid, mut idle_buffer) = if self.idle_buffer.is_empty() {
-            let bid = self.buffer_size;
-            self.buffer_size = bid + 1;
-            (bid, Writer::with_capacity(1500))
-        } else { self.idle_buffer.remove(0) };
-        debug_assert!(idle_buffer.is_empty());
-        let len = self.conn.read_message(&mut packet, &mut reader, idle_buffer.unfilled()).unwrap();
+        let len = self.conn.read_message(&mut packet, &mut reader, idle_buffer.unfilled())?;
         idle_buffer.add_len(len);
         assert_eq!(packet.len(), reader.position());
         let zero_len = reader.find(|&b| b != 0).unwrap_or(reader.unread_len());
@@ -173,28 +166,37 @@ impl<S> QUICStream<S> {
             let flag = QUICFlag::from_raw(reader.inner()[reader.position()]);
             self.packet_offsets.insert(0, (flag.packet_type(), off));
         }
-        self.handle_frames(bid, idle_buffer)
+        self.handle_frames(self.buffer_size.wrapping_add(1), idle_buffer)
     }
 
     fn handle_frames(&mut self, bid: u64, buffer: Writer) -> Result<(), QUICError> {
         let mut reader = Reader::from_slice(buffer.filled());
         let mut buf_ref = 0;
         while reader.unread_len() > 0 {
-            let frame = QUICFrame::from_reader(&mut reader).unwrap();
+            let frame = QUICFrame::from_reader(&mut reader)?;
             match frame {
-                QUICFrame::Ack { largest_acknowledged, first_ack_range, ack_range: _ack_range, .. } => {
+                QUICFrame::Ack { largest_acknowledged, first_ack_range, ack_range, .. } => {
                     #[cfg(all(debug_assertions, feature = "log"))]
-                    trace!("[QUIC ACK] largest={}; first={}; range={:?}",largest_acknowledged, first_ack_range, _ack_range);
-                    let start = largest_acknowledged - first_ack_range;
-                    for large in start..=largest_acknowledged {
+                    trace!("[QUIC ACK] largest={}; first={}; range={:?}",largest_acknowledged, first_ack_range, ack_range);
+                    let mut start = largest_acknowledged - first_ack_range;
+                    for large in start..largest_acknowledged + 1 {
                         self.conn.recv_nums_mut().remove(large);
-                        if let Some(mut buffer) = self.wait_ack.remove(&large) {
-                            buffer.reset();
+                        if let Some(buffer) = self.wait_ack.remove(&large) {
                             self.idle_buffer.push((self.buffer_size.wrapping_add(1), buffer))
                         };
                     }
+                    for range in ack_range {
+                        let range_end = start - range.gap - 2;
+                        start = range_end - range.range;
+                        for ack in start..range_end + 1 {
+                            if let Some(buffer) = self.wait_ack.remove(&ack) {
+                                self.idle_buffer.push((self.buffer_size.wrapping_add(1), buffer))
+                            }
+                        }
+                    }
                 }
-                QUICFrame::ConnectionCloseTrp { reason, err_code, .. } => return Err(QUICError::TransportError { reason: reason.to_string(), err_code }),
+                QUICFrame::ConnectionCloseTrp { reason, err_code, .. } =>
+                    return Err(QUICError::TransportError { reason: reason.to_string(), err_code }),
                 QUICFrame::Crypto { offset, buf_pos, .. } => {
                     #[cfg(feature = "log")]
                     trace!("[QUIC Frame] off={}; pd={}; pos={:?};", offset, buf_pos.len(), buf_pos);
@@ -276,6 +278,8 @@ impl<S> QUICStream<S> {
         let mut buffer = self.idle_buffer.pop().map(|x| x.1).unwrap_or_else(||
             Buffer::with_capacity(1500));
         buffer.reset();
+        assert!(buffer.is_empty());
+        assert_eq!(buffer.offset(), 0usize..0);
         buffer
     }
 
@@ -294,15 +298,16 @@ impl<S> QUICStream<S> {
     }
 }
 
-#[cfg(all(feature = "aync", feature = "quic"))]
+#[cfg(all(feature = "async", feature = "quic"))]
 impl QUICStream<tokio::net::UdpSocket> {
-    pub fn poll_send(&mut self, cx: &mut std::task::Context) -> std::task::Poll<HlsResult<()>> {
+    pub fn poll_flush(&mut self, cx: &mut Context) -> Poll<HlsResult<()>> {
         match self.socket.poll_send_to(cx, self.udp_write_buffer.filled(), self.addr)? {
-            std::task::Poll::Ready(ready) => {
+            Poll::Ready(ready) => {
                 debug_assert_eq!(ready, self.udp_write_buffer.filled().len());
-                std::task::Poll::Ready(Ok(()))
+                self.udp_write_buffer.used_empty(ready);
+                Poll::Ready(Ok(()))
             }
-            std::task::Poll::Pending => std::task::Poll::Pending,
+            Poll::Pending => Poll::Pending,
         }
     }
 }

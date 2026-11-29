@@ -1,4 +1,4 @@
-#![cfg(feature = "aync")]
+#![cfg(feature = "async")]
 mod finger;
 use reqrio::{Fingerprint, HttpStatus, ReqExt, AcReq};
 

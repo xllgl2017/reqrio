@@ -7,14 +7,14 @@ use std::io;
 use std::io::Read;
 use std::net::SocketAddr;
 use std::net::{IpAddr, Shutdown};
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::pin::Pin;
 use std::str::FromStr;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::task::{Context, Poll};
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use tokio::io::AsyncRead;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use tokio::io::ReadBuf;
 use crate::stream::StreamMessage;
 
@@ -155,7 +155,7 @@ pub struct ProxyStream<S> {
     pub(crate) http_proxy: bool,
     pub(crate) buffer: Writer,
     pub(crate) resp: StreamMessage,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) timeout: Timeout,
 }
 
@@ -169,11 +169,11 @@ impl<S> ProxyStream<S> {
             },
             proxy,
             dst_addr: addr,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             index: 0,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             finish: false,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout_reset: false,
         }
     }
@@ -198,9 +198,9 @@ impl Read for ProxyStream<std::net::TcpStream> {
                         stream: &mut self.stream,
                         want_size: self.buffer.len() + 1,
                         buf: &mut self.buffer,
-                        #[cfg(feature = "aync")]
+                        #[cfg(feature = "async")]
                         timeout: &mut self.timeout,
-                        #[cfg(feature = "aync")]
+                        #[cfg(feature = "async")]
                         timeout_reset: false,
                     }.wait()?;
                     if self.resp.update_by_buffer(&mut self.buffer)? { break; }
@@ -212,9 +212,9 @@ impl Read for ProxyStream<std::net::TcpStream> {
                     stream: &mut self.stream,
                     buf: &mut self.buffer,
                     want_size: 12,
-                    #[cfg(feature = "aync")]
+                    #[cfg(feature = "async")]
                     timeout: &mut self.timeout,
-                    #[cfg(feature = "aync")]
+                    #[cfg(feature = "async")]
                     timeout_reset: false,
                 }.wait()?;
                 if self.buffer.filled().starts_with(&[5, 2]) {
@@ -247,7 +247,7 @@ impl io::Write for ProxyStream<std::net::TcpStream> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl AsyncRead for ProxyStream<tokio::net::TcpStream> {
     fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
         let stream = self.get_mut();
@@ -303,7 +303,7 @@ impl AsyncRead for ProxyStream<tokio::net::TcpStream> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl tokio::io::AsyncWrite for ProxyStream<tokio::net::TcpStream> {
     fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<Result<usize, io::Error>> {
         if !self.handle_proxy {

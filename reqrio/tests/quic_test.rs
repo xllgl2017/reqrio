@@ -14,7 +14,7 @@ fn test_quic() {
     assert_eq!(resp.status(), HttpStatus::OK)
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 #[tokio::test]
 async fn test_quic_async() {
     Fingerprint::check_subscription(TOKEN.as_str());

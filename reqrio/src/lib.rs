@@ -262,7 +262,7 @@
 //!
 //! For more examples and advanced usage, visit the [GitHub repository](https://github.com/xllgl2017/reqrio)
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 mod acq;
 pub mod pack;
 mod error;
@@ -283,7 +283,7 @@ pub const HTTP_GAP: &[u8; 4] = b"\r\n\r\n";
 pub const CHUNK_END: [u8; 7] = [13, 10, 48, 13, 10, 13, 10];
 
 use crate::error::HlsResult;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 pub use acq::AcReq;
 pub use body::{Body, FileForm, HttpFile, BodyData, BodyExt};
 pub use error::HlsError;

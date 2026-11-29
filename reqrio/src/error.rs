@@ -12,7 +12,7 @@ use std::num::ParseIntError;
 use std::str::Utf8Error;
 use std::string::FromUtf8Error;
 use std::sync::PoisonError;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use tokio::time::error::Elapsed;
 use reqtls::cipher::CipherError;
 #[cfg(feature = "quic")]
@@ -140,7 +140,7 @@ impl From<RlsError> for HlsError {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl From<Elapsed> for HlsError {
     fn from(value: Elapsed) -> Self {
         HlsError::Currently(value.to_string())

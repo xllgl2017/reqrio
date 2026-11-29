@@ -83,7 +83,7 @@ impl HTTP1Stream {
         Ok(self.send_sid - 1)
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub async fn send_async<'a>(&'a mut self, param: SendParam<'a>) -> std::io::Result<u64> {
         let mut body_reader = param.body.as_reader()?;
         self.encode(body_reader.len(), &param)?;
@@ -113,7 +113,7 @@ impl HTTP1Stream {
         self.recv(responses)
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub async fn recv_async(&mut self, responses: &mut HashMap<u64, StreamMessage>) -> HlsResult<Vec<u64>> {
         self.read_buffer.check_move(16384)?;
         self.stream.read(&mut self.read_buffer).await?;

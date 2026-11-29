@@ -24,7 +24,7 @@ tokio = { version = "1", features = ["time", "net", "io-util", "macros", 'rt-mul
 reqtls = { workspace = true, features = ["zstd"] }
 
 [features]
-aync = ["tokio"]
+async = ["tokio"]
 staticlink = ["reqtls/static_link"]
 log = ["reqtls/log"]
 quic = ["reqtls/quic"]

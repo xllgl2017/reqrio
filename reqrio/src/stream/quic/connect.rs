@@ -3,9 +3,9 @@ use crate::stream::quic::QUICStream;
 use reqtls::quic::{QUICError, QUICFrame};
 use std::mem;
 use std::ops::{Deref, DerefMut};
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::pin::Pin;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::task::{Context, Poll};
 use crate::*;
 
@@ -47,8 +47,6 @@ pub struct QUICConnect<'a, S> {
     pub(crate) state: QUICConnState<S>,
     pub(crate) config: Config<'a>,
     pub(crate) sent_hello: bool,
-    #[cfg(feature = "aync")]
-    pub(crate) timeout_reset: bool,
 }
 
 impl<'a, S> QUICConnect<'a, S> {
@@ -165,30 +163,21 @@ impl<'a> QUICConnect<'a, std::net::UdpSocket> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
     type Output = HlsResult<QUICStream<tokio::net::UdpSocket>>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let connector = self.get_mut();
-        if !connector.timeout_reset {
-            connector.state.timeout.reset_connect();
-            connector.timeout_reset = true;
-        }
         if !connector.sent_hello {
             if connector.state.tls_write_buffer.is_empty() { connector.build_client_hello(false)?; }
             connector.sent_hello = true;
         }
         loop {
             while !connector.state.udp_write_buffer.is_empty() {
-                let state = connector.state.deref_mut();
-                let writer = Pin::new(&mut state.socket);
-                match writer.poll_send_to(cx, state.udp_write_buffer.filled(), state.addr)? {
-                    Poll::Ready(len) => connector.state.udp_write_buffer.used_empty(len),
-                    Poll::Pending => {
-                        connector.state.timeout.connect_timeout(cx)?;
-                        return Poll::Pending;
-                    }
-                };
+                if connector.state.poll_flush(cx)?.is_pending() {
+                    connector.state.timeout.connect_timeout(cx)?;
+                    return Poll::Pending;
+                }
             }
             connector.state.udp_write_buffer.reset();
             while !connector.state.tls_write_buffer.is_empty() {
@@ -197,13 +186,7 @@ impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
                 let flag = QUICFlag::new(state.current);
                 let buffer = connector.build_crypto()?;
                 connector.state.make_message(buffer, flag)?;
-
-
-                // let mut writer = state.write_crypto(state.current);
-                // let pending = Pin::new(&mut writer).poll(cx).is_pending();
-                // let chunk_size = writer.chunk_size;
-                // state.tls_write_buffer.used_empty(chunk_size);
-                if connector.state.poll_send(cx).is_pending() {
+                if connector.state.poll_flush(cx)?.is_pending() {
                     connector.state.timeout.connect_timeout(cx)?;
                     return Poll::Pending;
                 }
@@ -221,8 +204,7 @@ impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
             let pending = if connector.state.conn.recv_nums().need_ack() &&
                 let Some(ack) = connector.state.build_ack(true) {
                 connector.state.make_message(ack, QUICFlag::new(PacketType::Handshake))?;
-                // let mut writer = connector.state.send_ack(QUICFlag::new_long(PacketType::Handshake), true);
-                connector.state.poll_send(cx).is_pending()
+                connector.state.poll_flush(cx)?.is_pending()
             } else { false };
             match connector.state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
                 Err(HlsError::QUIC(QUICError::InitialRetry)) => connector.initial_retry()?,

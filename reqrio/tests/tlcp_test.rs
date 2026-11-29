@@ -9,7 +9,7 @@ fn tlcp_sync() {
     assert_eq!(resp.status(), HttpStatus::OK);
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 #[tokio::test]
 async fn tlcp_async() {
     let mut req = AcReq::new().with_fingerprint(finger::build_tlcp_finger());

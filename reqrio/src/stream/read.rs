@@ -2,10 +2,10 @@ use crate::error::HlsResult;
 use crate::stream::Stream;
 use crate::*;
 use std::io::{ErrorKind, Read};
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::{pin::Pin, task::{Context, Poll}};
 use std::io;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use tokio::io::{AsyncRead, ReadBuf};
 
 #[must_use = "streams do nothing unless `.wait()/.await`"]
@@ -13,9 +13,9 @@ pub struct BufReading<'a, S> {
     pub(crate) buf: &'a mut Writer,
     pub(crate) stream: &'a mut S,
     pub(crate) want_size: usize,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) timeout: &'a mut Timeout,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) timeout_reset: bool,
 }
 
@@ -39,7 +39,7 @@ impl<'a, S: Read> BufReading<'a, S> {
 }
 
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a, S: AsyncRead + Unpin> Future for BufReading<'a, S> {
     type Output = io::Result<usize>;
 
@@ -78,9 +78,9 @@ pub struct ChunkReading<'a, S> {
     pub(crate) func: Box<dyn Fn(&[u8]) -> usize + Send + Sync>,
     pub(crate) stream: &'a mut S,
     pub(crate) buf: &'a mut Buffer,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) timeout: &'a mut Timeout,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) timeout_reset: bool,
 }
 
@@ -91,9 +91,9 @@ impl<'a, S: Read> ChunkReading<'a, S> {
                 buf: self.buf,
                 stream: self.stream,
                 want_size: self.len_size,
-                #[cfg(feature = "aync")]
+                #[cfg(feature = "async")]
                 timeout: self.timeout,
-                #[cfg(feature = "aync")]
+                #[cfg(feature = "async")]
                 timeout_reset: false,
             }.wait()?;
         }
@@ -102,16 +102,16 @@ impl<'a, S: Read> ChunkReading<'a, S> {
             buf: self.buf,
             stream: self.stream,
             want_size: chunk_size,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout: self.timeout,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout_reset: false,
         }.wait()?;
         Ok(chunk_size)
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a, S: AsyncRead + Unpin> Future for ChunkReading<'a, S> {
     type Output = HlsResult<usize>;
 
@@ -159,7 +159,7 @@ impl<'a> StreamRead<'a> {
             Stream::NonConnection => return Err("NonConnection".into()),
             Stream::SyncHttp(stream) => stream,
             Stream::SyncHttps(stream) => stream,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             _ => unreachable!(),
         };
         let len = stream.read(self.buf.unfilled())?;
@@ -168,7 +168,7 @@ impl<'a> StreamRead<'a> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a> Future for StreamRead<'a> {
     type Output = HlsResult<()>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {

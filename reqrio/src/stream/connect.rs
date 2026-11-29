@@ -12,16 +12,16 @@ use crate::stream::{HTTPStream, Stream};
 use crate::*;
 #[cfg(feature = "quic")]
 use reqtls::quic::QUICFrameFlag;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::future::Future;
 use std::io::{Read, Write};
 use std::mem;
 use std::ops::{Deref, DerefMut};
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::pin::Pin;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::task::{Context, Poll};
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use tokio::io::{AsyncRead, AsyncWrite};
 
 pub(crate) enum ConnState<S> {
@@ -65,7 +65,7 @@ pub struct TlsConnecting<'a, S> {
     pub(super) config: Config<'a>,
     pub(crate) state: ConnState<S>,
     pub(super) app_buf: Writer,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(super) timeout_reset: bool,
 }
 
@@ -137,7 +137,7 @@ impl<'a, S: Read + Write> TlsConnecting<'a, S> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a, S: AsyncRead + AsyncWrite + Unpin> Future for TlsConnecting<'a, S> {
     type Output = HlsResult<TlsStream<S>>;
 
@@ -194,11 +194,11 @@ pub struct ProxyConnecting<'a, S> {
     pub(crate) state: ProxyState<S>,
     pub(crate) proxy: &'a Proxy,
     pub(crate) dst_addr: &'a Addr,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) index: usize,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) finish: bool,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) timeout_reset: bool,
 }
 
@@ -214,9 +214,9 @@ impl<'a, S: Write> ProxyConnecting<'a, S> {
             BufWriting {
                 stream: &mut stream,
                 buf: &mut buffer,
-                #[cfg(feature = "aync")]
+                #[cfg(feature = "async")]
                 timeout: &mut timeout,
-                #[cfg(feature = "aync")]
+                #[cfg(feature = "async")]
                 timeout_reset: false,
             }.wait()?;
             if finish { break; }
@@ -227,13 +227,13 @@ impl<'a, S: Write> ProxyConnecting<'a, S> {
             http_proxy: matches!(self.proxy, Proxy::HttpPlain(_)),
             buffer,
             resp: StreamMessage::default(),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout,
         })
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a, S: AsyncWrite + Unpin> Future for ProxyConnecting<'a, S> {
     type Output = HlsResult<ProxyStream<S>>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -286,11 +286,11 @@ pub struct HTTPStreamConnect<'a, S> {
     pub(crate) fingerprint: &'a Fingerprint,
     pub(crate) proxy_connecting: ProxyConnecting<'a, S>,
     pub(crate) tls_connecting: TlsConnecting<'a, ProxyStream<S>>,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) proxy_connected: bool,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) stream: Stream,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) tls_connected: bool,
 }
 
@@ -332,7 +332,7 @@ impl<'a> HTTPStreamConnect<'a, std::net::TcpStream> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a> Future for HTTPStreamConnect<'a, tokio::net::TcpStream> {
     type Output = HlsResult<(ALPN, HTTPStream)>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -392,11 +392,11 @@ impl<'a> Future for HTTPStreamConnect<'a, tokio::net::TcpStream> {
 pub struct QUICStreamConnect<'a, S> {
     pub(crate) conn: Option<QUICConnect<'a, S>>,
     pub(crate) h3_finger: &'a H3Finger,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) stream: Option<QUICStream<S>>,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) offset: usize,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(crate) connected: bool,
 }
 
@@ -426,7 +426,7 @@ impl<'a> QUICStreamConnect<'a, std::net::UdpSocket> {
     }
 }
 
-#[cfg(all(feature = "quic", feature = "aync"))]
+#[cfg(all(feature = "quic", feature = "async"))]
 impl<'a> Future for QUICStreamConnect<'a, tokio::net::UdpSocket> {
     type Output = HlsResult<HTTPStream>;
 
@@ -440,7 +440,7 @@ impl<'a> Future for QUICStreamConnect<'a, tokio::net::UdpSocket> {
                     connector.build_settings(&mut writer)?;
                     connector.offset = writer.len();
                     stream.make_message(writer, QUICFlag::new(PacketType::ShortHeader))?;
-                    if stream.poll_send(cx)?.is_pending() {
+                    if stream.poll_flush(cx)?.is_pending() {
                         connector.stream = Some(stream);
                         return Poll::Pending;
                     }
@@ -450,7 +450,7 @@ impl<'a> Future for QUICStreamConnect<'a, tokio::net::UdpSocket> {
             }
         } else {
             let stream = connector.stream.as_mut().ok_or("invalid connection")?;
-            if stream.poll_send(cx)?.is_pending() { return Poll::Pending; };
+            if stream.poll_flush(cx)?.is_pending() { return Poll::Pending; };
             let stream = connector.stream.take().ok_or("invalid connection")?;
             Poll::Ready(Ok(HTTPStream::AsyncH3(HTTP3Stream::new(stream, connector.offset))))
         }

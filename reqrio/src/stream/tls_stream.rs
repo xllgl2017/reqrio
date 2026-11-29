@@ -3,15 +3,15 @@ use crate::Timeout;
 use crate::stream::read::ChunkReading;
 use crate::stream::write::BufWriting;
 use reqtls::*;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::cmp::min;
 use std::io;
 use std::io::{Read, Write};
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::pin::Pin;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::task::{Context, Poll};
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 pub struct TlsStream<S> {
@@ -22,11 +22,11 @@ pub struct TlsStream<S> {
     hello_retrying: bool,
     pub(super) read_buffer: Writer,
     pub(super) write_buffer: Writer,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     shutdown_wrote: bool,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     write_offset: usize,
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub(super) timeout: Timeout,
 }
 
@@ -40,11 +40,11 @@ impl<S> TlsStream<S> {
             hello_retrying: false,
             read_buffer: Writer::with_capacity(16469),
             write_buffer: Writer::with_capacity(16469),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             shutdown_wrote: false,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             write_offset: 0,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout:_timeout,
         }
     }
@@ -58,7 +58,7 @@ impl<S> TlsStream<S> {
             state: ConnState::Connecting(Box::new(TlsStream::new(conn, timeout, stream))),
             config: Config::Client(config),
             app_buf: Writer::with_capacity(24657),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout_reset: false,
             sent_server_hello: false,
         }
@@ -73,7 +73,7 @@ impl<S> TlsStream<S> {
             state: ConnState::Connecting(Box::new(TlsStream::new(conn, Timeout::longer(), stream))),
             config: Config::Server(config),
             app_buf: Writer::with_capacity(24657),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout_reset: false,
             sent_server_hello: false,
         }
@@ -83,9 +83,9 @@ impl<S> TlsStream<S> {
         BufWriting {
             stream: &mut self.stream,
             buf: &mut self.write_buffer,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout: &mut self.timeout,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout_reset: false,
         }
     }
@@ -96,9 +96,9 @@ impl<S> TlsStream<S> {
             func: Box::new(|filled| u16::from_be_bytes([filled[3], filled[4]]) as usize + 5),
             stream: &mut self.stream,
             buf: &mut self.read_buffer,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout: &mut self.timeout,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             timeout_reset: false,
         }
     }
@@ -107,7 +107,7 @@ impl<S> TlsStream<S> {
 
     pub fn connection(&self) -> &Connection { &self.conn }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub fn set_timeout(&mut self, mut timeout: Timeout) {
         timeout.reset_read();
         timeout.reset_write();
@@ -136,7 +136,7 @@ impl<S: Read> Read for TlsStream<S> {
         }
     }
 }
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<S: AsyncRead + Unpin> AsyncRead for TlsStream<S> {
     fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
         if self.shutdown_wrote { return Poll::Ready(Ok(())); }
@@ -171,7 +171,7 @@ impl<S: Write> Write for TlsStream<S> {
         self.stream.flush()
     }
 }
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<S: AsyncWrite + Unpin> AsyncWrite for TlsStream<S> {
     fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
         let stream = self.get_mut();

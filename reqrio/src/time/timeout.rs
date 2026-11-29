@@ -1,29 +1,29 @@
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::io;
 use crate::error::HlsError;
 use crate::json::JsonValue;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::pin::Pin;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::task::{Context, Poll};
 use std::time::Duration;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use tokio::time::Sleep;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use crate::TimeError;
 
 /// Timeout policy for connection, read, write, and request retries.
 pub struct Timeout {
     // Connection timeout
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     connect_time: Option<Pin<Box<Sleep>>>,
     connect_timeout: Duration,
     // Read timeout, per operation
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     read_time: Option<Pin<Box<Sleep>>>,
     read_timeout: Duration,
     // Write timeout, per operation
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     write_time: Option<Pin<Box<Sleep>>>,
     write_timeout: Duration,
     // Handling timeout, total timeout
@@ -49,13 +49,13 @@ impl Timeout {
     /// * `handles` - handle times for connect and request handling.
     pub fn new_same(timeout: u64, handles: i32) -> Timeout {
         Timeout {
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             connect_time: None,
             connect_timeout: Duration::from_millis(timeout),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             read_time: None,
             read_timeout: Duration::from_millis(timeout),
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             write_time: None,
             write_timeout: Duration::from_millis(timeout),
             handle: Duration::from_millis(timeout),
@@ -124,7 +124,7 @@ impl Timeout {
         self.handle_times = handle_times;
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub fn read_timeout(&mut self, cx: &mut Context) -> io::Result<()> {
         let Some(read_time) = self.read_time.as_mut() else { return Ok(()) };
         match read_time.as_mut().poll(cx) {
@@ -133,7 +133,7 @@ impl Timeout {
         }
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub fn write_timeout(&mut self, cx: &mut Context) -> io::Result<()> {
         let Some(write_time) = self.write_time.as_mut() else { return Ok(()) };
         match write_time.as_mut().poll(cx) {
@@ -142,7 +142,7 @@ impl Timeout {
         }
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub fn connect_timeout(&mut self, cx: &mut Context) -> Result<(), TimeError> {
         let Some(connect_time) = self.connect_time.as_mut() else { return Ok(()) };
         match connect_time.as_mut().poll(cx) {
@@ -151,17 +151,17 @@ impl Timeout {
         }
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub fn reset_read(&mut self) {
         self.read_time = Some(Box::pin(tokio::time::sleep(self.read_timeout)));
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub fn reset_write(&mut self) {
         self.write_time = Some(Box::pin(tokio::time::sleep(self.write_timeout)));
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub fn reset_connect(&mut self) {
         self.connect_time = Some(Box::pin(tokio::time::sleep(self.connect_timeout)));
     }
@@ -174,13 +174,13 @@ impl TryFrom<JsonValue> for Timeout {
         let read = Duration::from_millis(value["read"].as_u64()?);
         let write = Duration::from_millis(value["write"].as_u64()?);
         Ok(Timeout {
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             connect_time: None,
             connect_timeout: connect,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             read_time: None,
             read_timeout: read,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             write_time: None,
             write_timeout: write,
             handle: Duration::from_millis(value["handle"].as_u64()?),
@@ -193,13 +193,13 @@ impl TryFrom<JsonValue> for Timeout {
 impl Clone for Timeout {
     fn clone(&self) -> Self {
         Timeout {
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             connect_time: None,
             connect_timeout: self.connect_timeout,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             read_time: None,
             read_timeout: self.read_timeout,
-            #[cfg(feature = "aync")]
+            #[cfg(feature = "async")]
             write_time: None,
             write_timeout: self.write_timeout,
             handle: self.handle,

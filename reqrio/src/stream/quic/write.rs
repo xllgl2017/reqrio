@@ -1,11 +1,12 @@
 use super::QUICStream;
 use crate::error::HlsResult;
 use crate::*;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::pin::Pin;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::task::{Context, Poll};
 
+#[must_use = "do nothing unless `.wait()/.await`"]
 pub struct QUICPacketWrite<'a, S> {
     pub(crate) buffer: Option<Buffer>,
     pub(crate) flag: QUICFlag,
@@ -22,7 +23,7 @@ impl<'a> QUICPacketWrite<'a, std::net::UdpSocket> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a> Future for QUICPacketWrite<'a, tokio::net::UdpSocket> {
     type Output = HlsResult<()>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -30,7 +31,7 @@ impl<'a> Future for QUICPacketWrite<'a, tokio::net::UdpSocket> {
         if let Some(buffer) = writing.buffer.take() {
             writing.stream.make_message(buffer, writing.flag)?;
         }
-        if writing.stream.poll_send(cx).is_pending() { return Poll::Pending; }
+        if writing.stream.poll_flush(cx)?.is_pending() { return Poll::Pending; }
         Poll::Ready(Ok(()))
     }
 }

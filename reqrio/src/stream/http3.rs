@@ -286,7 +286,7 @@ impl HTTP3Stream<std::net::UdpSocket> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl HTTP3Stream<tokio::net::UdpSocket> {
     pub async fn recv(&mut self, responses: &mut HashMap<u64, StreamMessage>) -> HlsResult<Vec<u64>> {
         let mut res = vec![];

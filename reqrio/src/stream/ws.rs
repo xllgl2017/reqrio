@@ -1,6 +1,6 @@
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::pin::Pin;
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 use std::task::{Context, Poll};
 use reqtls::coder::{CodeType, TZCoder};
 use crate::error::HlsResult;
@@ -44,7 +44,7 @@ impl WebSocket {
         WebSocket::new(req.get(url, None)?, req.into_stream()?)
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub async fn open_async(url: &str) -> HlsResult<WebSocket> {
         let mut header = Header::new_req_h1();
         WebSocket::add_header(&mut header);
@@ -109,7 +109,7 @@ impl<'a> WsRead<'a> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a> Future for WsRead<'a> {
     type Output = HlsResult<WsFrame>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -176,7 +176,7 @@ impl<'a> WsWrite<'a> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl<'a> Future for WsWrite<'a> {
     type Output = HlsResult<()>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {

@@ -328,7 +328,7 @@ impl<'a> QUICFrame<'a> {
                 println!("{:?}", &reader.inner()[reader.position()..]);
                 let sid = quic::read_variant(reader)?;
                 Ok(QUICFrame::MaxStreamData {
-                    sid: sid,
+                    sid,
                     data: quic::read_variant(reader)?,
                 })
             }
