@@ -16,7 +16,7 @@ use std::task::{Context, Poll};
 use tokio::io::AsyncRead;
 #[cfg(feature = "aync")]
 use tokio::io::ReadBuf;
-use crate::stream::StreamMessage;
+use crate::stream::{dns, StreamMessage};
 
 #[derive(Clone, Debug)]
 pub enum Proxy {
@@ -111,11 +111,20 @@ impl Proxy {
         matches!(self, Proxy::Null)
     }
 
-    pub fn socket_addr(&self, peer_addr: &Addr, ech: bool) -> HlsResult<SocketAddr> {
+    pub fn socket_addr(&self, peer_addr: SocketAddr) -> HlsResult<SocketAddr> {
         match self {
-            Proxy::Null => Ok(peer_addr.socket_addr(ech)?),
-            Proxy::HttpPlain(url) => Ok(url.addr().socket_addr(ech)?),
-            Proxy::Socks5(url) => Ok(url.addr().socket_addr(ech)?),
+            Proxy::Null => Ok(peer_addr),
+            Proxy::HttpPlain(url) => Ok(dns::get_dns_sync(url.addr(), false)?.0),
+            Proxy::Socks5(url) => Ok(dns::get_dns_sync(url.addr(), false)?.0),
+        }
+    }
+
+    #[cfg(feature = "aync")]
+    pub async fn socket_addr_async(&self, peer_addr: SocketAddr) -> HlsResult<SocketAddr> {
+        match self {
+            Proxy::Null => Ok(peer_addr),
+            Proxy::HttpPlain(url) => Ok(dns::get_dns_async(url.addr(), false).await?.0),
+            Proxy::Socks5(url) => Ok(dns::get_dns_async(url.addr(), false).await?.0),
         }
     }
 }

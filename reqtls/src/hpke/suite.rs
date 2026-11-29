@@ -1,5 +1,5 @@
 use crate::{Aead, HashType, NamedCurve};
-
+#[allow(unused)]
 #[cfg_attr(debug_assertions, derive(Debug))]
 pub struct HpkeSuite {
     pub(crate) curve: NamedCurve,

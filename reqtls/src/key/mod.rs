@@ -37,6 +37,7 @@ impl TrafficSecret {
 }
 
 c_struct_free!(SecretKey, SecretKey_free);
+#[allow(unused)]
 unsafe extern "C" {
     fn SecretKey_init(secret_key: *mut SecretKey, curve: NamedCurve) -> c_int;
     fn SecretKey_free(secret_key: *mut SecretKey);
@@ -51,6 +52,7 @@ unsafe extern "C" {
 }
 
 
+#[allow(unused)]
 #[repr(C)]
 pub struct SecretKey {
     curve: NamedCurve,
@@ -58,6 +60,7 @@ pub struct SecretKey {
     rsv: [u8; 9104],
 }
 
+#[allow(unused)]
 impl SecretKey {
     pub fn new(curve: NamedCurve) -> RlsResult<SecretKey> {
         let mut secret = SecretKey {
