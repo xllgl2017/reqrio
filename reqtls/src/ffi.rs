@@ -97,4 +97,3 @@ c_pointer_free!(X509_STORE_CTX, X509_STORE_CTX_free);
 c_pointer_free!(ASN1_INTEGER, ASN1_INTEGER_free);
 c_pointer_free!(X509_NAME, X509_NAME_free);
 c_pointer_free!(X509_EXTENSION, X509_EXTENSION_free);
-c_pointer_free!(AUTHORITY_INFO_ACCESS, AUTHORITY_INFO_ACCESS_free);

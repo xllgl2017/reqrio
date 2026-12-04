@@ -9,7 +9,7 @@ pub use key::RsaKey;
 pub use padding::RsaPadding;
 
 pub mod certificate;
-#[allow(dead_code)]
+// #[allow(dead_code)]
 pub(crate) mod bindings;
 mod key;
 mod padding;
@@ -88,6 +88,7 @@ mod tests {
         assert!(key.to_pub_pem().unwrap().starts_with("-----BEGIN PUBLIC KEY-----"));
         assert!(key.to_pri_der().is_ok());
         assert!(key.to_pub_der().is_ok());
+        println!("{:?}",key.to_pub_der().unwrap().as_slice());
         let nkey = RsaKey::from_pub_der(key.to_pub_der().unwrap().as_slice()).unwrap();
         let rsa = RsaCipher::from_rsa_key(&nkey).unwrap();
         let encrypted = rsa.encrypt("adsdfds").unwrap();

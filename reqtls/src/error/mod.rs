@@ -23,6 +23,7 @@ use std::str::Utf8Error;
 use std::string::FromUtf8Error;
 use std::sync::PoisonError;
 use std::time::SystemTimeError;
+use crate::boring::certificate::CertError;
 
 #[derive(Debug)]
 pub enum RlsError {
@@ -78,6 +79,7 @@ pub enum RlsError {
     HasherError(HashError),
     Cipher(CipherError),
     Sm(SmError),
+    Cert(CertError),
 }
 
 impl Display for RlsError {
@@ -135,6 +137,7 @@ impl Display for RlsError {
             RlsError::Cipher(e) => write!(f, "Cipher({:?})", e),
             RlsError::Sm(sm) => write!(f, "Sm({:?})", sm),
             RlsError::TZCode(state) => write!(f, "TZCode({:?})", state),
+            RlsError::Cert(cert) => write!(f, "Cert({:?})", cert),
         }
     }
 }
@@ -272,6 +275,12 @@ impl From<SmError> for RlsError {
 impl From<CodeState> for RlsError {
     fn from(value: CodeState) -> Self {
         RlsError::TZCode(value)
+    }
+}
+
+impl From<CertError> for RlsError {
+    fn from(value: CertError) -> Self {
+        RlsError::Cert(value)
     }
 }
 

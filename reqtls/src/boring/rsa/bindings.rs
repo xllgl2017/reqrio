@@ -1,102 +1,5 @@
-use std::os::raw::{c_char, c_int, c_long, c_uchar, c_uint, c_void};
 use crate::boring::bindings::*;
-
-#[repr(C)]
-#[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
-#[allow(non_camel_case_types)]
-pub(crate) struct openssl_method_common_st {
-    pub(crate) references: c_int,
-    pub(crate) is_static: c_char,
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) struct RSA_METHOD {
-    pub(crate) common: openssl_method_common_st,
-    pub(crate) app_data: *mut c_void,
-    pub(crate) init: Option<unsafe extern "C" fn(rsa: *mut RSA) -> c_int>,
-    pub(crate) finish: Option<unsafe extern "C" fn(rsa: *mut RSA) -> c_int>,
-    pub(crate) size: Option<unsafe extern "C" fn(rsa: *const RSA) -> usize>,
-    pub(crate) sign: Option<
-        unsafe extern "C" fn(
-            type_: c_int,
-            m: *const u8,
-            m_length: c_uint,
-            sigret: *mut u8,
-            siglen: *mut c_uint,
-            rsa: *const RSA,
-        ) -> c_int,
-    >,
-    pub(crate) sign_raw: Option<
-        unsafe extern "C" fn(
-            rsa: *mut RSA,
-            out_len: *mut usize,
-            out: *mut u8,
-            max_out: usize,
-            in_: *const u8,
-            in_len: usize,
-            padding: c_int,
-        ) -> c_int,
-    >,
-    pub(crate) decrypt: Option<
-        unsafe extern "C" fn(
-            rsa: *mut RSA,
-            out_len: *mut usize,
-            out: *mut u8,
-            max_out: usize,
-            in_: *const u8,
-            in_len: usize,
-            padding: c_int,
-        ) -> c_int,
-    >,
-    pub(crate) private_transform: Option<
-        unsafe extern "C" fn(
-            rsa: *mut RSA,
-            out: *mut u8,
-            in_: *const u8,
-            len: usize,
-        ) -> c_int,
-    >,
-    pub(crate) flags: c_int,
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) struct stack_st_void {
-    _unused: [u8; 0],
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-#[allow(non_camel_case_types)]
-pub(crate) struct CRYPTO_EX_DATA {
-    pub(crate) sk: *mut stack_st_void,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) union CRYPTO_MUTEX {
-    pub(crate) handle: *mut c_void,
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-#[allow(non_camel_case_types, non_snake_case)]
-pub(crate) struct BN_MONT_CTX {
-    pub(crate) RR: BIGNUM,
-    pub(crate) N: BIGNUM,
-    pub(crate) n0: [u64; 2usize],
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) struct BN_BLINDING {
-    _unused: [u8; 0],
-}
+use std::os::raw::{c_char, c_int, c_long, c_uchar, c_uint, c_void};
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -134,18 +37,6 @@ pub(crate) struct BN_GENCB {
     >,
 }
 
-#[allow(non_camel_case_types)]
-pub(crate) type bio_info_cb = Option<
-    unsafe extern "C" fn(
-        bio: *mut BIO,
-        event: c_int,
-        parg: *const c_char,
-        cmd: c_int,
-        larg: c_long,
-        return_value: c_long,
-    ) -> c_long,
->;
-
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 #[allow(non_camel_case_types)]
@@ -181,16 +72,11 @@ pub(crate) const NID_subject_key_identifier: i32 = 82;
 pub(crate) const NID_ext_key_usage: i32 = 126;
 #[allow(non_upper_case_globals)]
 pub(crate) const NID_subject_alt_name: i32 = 85;
-#[allow(non_upper_case_globals)]
-pub(crate) const NID_info_access: i32 = 177;
-#[allow(non_upper_case_globals)]
-pub(crate) const NID_ad_ca_issuers: i32 = 179;
 
 pub(crate) const X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT: i32 = 2;
 
 pub(crate) const X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY: i32 = 20;
 
-pub(crate) const GEN_URI: i32 = 6;
 
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -293,108 +179,6 @@ pub(crate) struct X509_EXTENSION {
     _unused: [u8; 0],
 }
 
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) struct AUTHORITY_INFO_ACCESS {
-    _unused: [u8; 0],
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) struct ASN1_OBJECT {
-    _unused: [u8; 0],
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-#[allow(non_camel_case_types)]
-pub(crate) struct ACCESS_DESCRIPTION {
-    pub(crate) method: *mut ASN1_OBJECT,
-    pub(crate) location: *mut GENERAL_NAME,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) struct GENERAL_NAME {
-    pub(crate) type_: c_int,
-    pub(crate) d: GENERAL_NAME_st__bindgen_ty_1,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) struct ASN1_TYPE;
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-pub(crate) struct OTHERNAME {
-    pub(crate) type_id: *mut ASN1_OBJECT,
-    pub(crate) value: *mut ASN1_TYPE,
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-#[allow(non_camel_case_types)]
-pub(crate) struct ASN1_IA5STRING {
-    pub(crate) length: c_int,
-    pub(crate) type_: c_int,
-    pub(crate) data: *mut c_uchar,
-    pub(crate) flags: c_long,
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-#[allow(non_camel_case_types)]
-pub(crate) struct ASN1_STRING {
-    pub(crate) length: c_int,
-    pub(crate) type_: c_int,
-    pub(crate) data: *mut c_uchar,
-    pub(crate) flags: c_long,
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-#[allow(non_camel_case_types)]
-#[allow(non_snake_case)]
-pub(crate) struct EDIPARTYNAME {
-    pub(crate) nameAssigner: *mut ASN1_STRING,
-    pub(crate) partyName: *mut ASN1_STRING,
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-#[allow(non_camel_case_types)]
-pub(crate) struct ASN1_OCTET_STRING {
-    pub(crate) length: c_int,
-    pub(crate) type_: c_int,
-    pub(crate) data: *mut c_uchar,
-    pub(crate) flags: c_long,
-}
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-#[allow(non_camel_case_types)]
-#[allow(non_snake_case)]
-pub(crate) union GENERAL_NAME_st__bindgen_ty_1 {
-    pub(crate) ptr: *mut c_char,
-    pub(crate) otherName: *mut OTHERNAME,
-    pub(crate) rfc822Name: *mut ASN1_IA5STRING,
-    pub(crate) dNSName: *mut ASN1_IA5STRING,
-    pub(crate) x400Address: *mut ASN1_STRING,
-    pub(crate) directoryName: *mut X509_NAME,
-    pub(crate) ediPartyName: *mut EDIPARTYNAME,
-    pub(crate) uniformResourceIdentifier: *mut ASN1_IA5STRING,
-    pub(crate) iPAddress: *mut ASN1_OCTET_STRING,
-    pub(crate) registeredID: *mut ASN1_OBJECT,
-    pub(crate) ip: *mut ASN1_OCTET_STRING,
-    pub(crate) dirn: *mut X509_NAME,
-    pub(crate) ia5: *mut ASN1_IA5STRING,
-    pub(crate) rid: *mut ASN1_OBJECT,
-}
-
 unsafe extern "C" {
     pub(crate) fn RSA_new() -> *mut RSA;
 
@@ -413,6 +197,7 @@ unsafe extern "C" {
     pub(crate) fn BIO_s_mem() -> *const BIO_METHOD;
 
     pub(crate) fn BN_set_word(bn: *mut BIGNUM, value: u64) -> c_int;
+    pub(crate) fn BIO_get_data(bio: *const BIO) -> *const c_void;
 
     pub(crate) fn EVP_PKEY_assign_RSA(pkey: *mut EVP_PKEY, key: *mut RSA) -> c_int;
 
@@ -428,13 +213,9 @@ unsafe extern "C" {
 
     pub(crate) fn EVP_PKEY_decrypt_init(ctx: *mut EVP_PKEY_CTX) -> c_int;
 
-    pub(crate) fn X509_get_pubkey(x509: *const X509) -> *mut EVP_PKEY;
-
     pub(crate) fn X509_new() -> *mut X509;
 
     pub(crate) fn X509_free(x509: *mut X509);
-
-    pub(crate) fn i2d_X509(x509: *const X509, outp: *mut *mut u8) -> c_int;
 
     pub(crate) fn X509_set_version(x509: *mut X509, version: c_long) -> c_int;
 
@@ -443,10 +224,6 @@ unsafe extern "C" {
     pub(crate) fn sk_push(sk: *mut OPENSSL_STACK, p: *mut c_void) -> usize;
 
     pub(crate) fn sk_free(sk: *mut OPENSSL_STACK);
-
-    pub(crate) fn sk_num(sk: *const OPENSSL_STACK) -> usize;
-
-    pub(crate) fn sk_value(sk: *const OPENSSL_STACK, i: usize) -> *mut c_void;
 
     pub(crate) fn X509_STORE_new() -> *mut X509_STORE;
 
@@ -467,8 +244,6 @@ unsafe extern "C" {
     pub(crate) fn ASN1_INTEGER_new() -> *mut ASN1_INTEGER;
 
     pub(crate) fn ASN1_INTEGER_free(str_: *mut ASN1_INTEGER);
-
-    pub(crate) fn ASN1_INTEGER_set(a: *mut ASN1_INTEGER, v: c_long) -> c_int;
 
     pub(crate) fn X509_set_serialNumber(x509: *mut X509, serial: *const ASN1_INTEGER) -> c_int;
 
@@ -495,19 +270,6 @@ unsafe extern "C" {
     pub(crate) fn X509_add_ext(x: *mut X509, ex: *const X509_EXTENSION, loc: c_int) -> c_int;
 
     pub(crate) fn X509_sign(x509: *mut X509, pkey: *mut EVP_PKEY, md: *const EVP_MD) -> c_int;
-    pub(crate) fn X509_verify(x509: *const X509, pkey: *mut EVP_PKEY) -> c_int;
-
-    pub(crate) fn PEM_write_bio_X509(bp: *mut BIO, x: *mut X509) -> c_int;
-
-    pub(crate) fn AUTHORITY_INFO_ACCESS_free(a: *mut AUTHORITY_INFO_ACCESS);
-
-    pub(crate) fn OBJ_obj2nid(obj: *const ASN1_OBJECT) -> c_int;
-
-    pub(crate) fn ASN1_STRING_get0_data(str_: *const ASN1_STRING) -> *const c_uchar;
-
-    pub(crate) fn ASN1_STRING_length(str_: *const ASN1_STRING) -> c_int;
-
-    pub(crate) unsafe fn EVP_PKEY_id(pkey: *const EVP_PKEY) -> c_int;
 
     pub(crate) fn RSA_generate_key_ex(
         rsa: *mut RSA,
@@ -568,19 +330,6 @@ unsafe extern "C" {
         u: *mut c_void,
     ) -> *mut EVP_PKEY;
 
-    pub(crate) fn PEM_read_bio_X509(
-        bp: *mut BIO,
-        x: *mut *mut X509,
-        cb: pem_password_cb,
-        u: *mut c_void,
-    ) -> *mut X509;
-
-    pub(crate) fn d2i_X509(
-        out: *mut *mut X509,
-        inp: *mut *const u8,
-        len: c_long,
-    ) -> *mut X509;
-
     pub(crate) fn X509_check_host(
         x: *const X509,
         chk: *const c_char,
@@ -629,20 +378,5 @@ unsafe extern "C" {
         n: *mut BIGNUM,
         e: *mut BIGNUM,
         d: *mut BIGNUM,
-    ) -> c_int;
-
-    pub(crate) unsafe fn X509_get_ext_d2i(
-        x509: *const X509,
-        nid: c_int,
-        out_critical: *mut c_int,
-        out_idx: *mut c_int,
-    ) -> *mut c_void;
-
-    pub(crate) fn X509_sm2_pub_key(
-        cert: *const u8,
-        cert_len: usize,
-        pubkey: *mut *mut u8,
-        pubkey_len: *mut usize,
-        key_usage: *mut u16,
     ) -> c_int;
 }

@@ -67,36 +67,6 @@ impl<'a> SvcParam<'a> {
     fn from_reader(reader: &mut Reader<'a>) -> Result<SvcParam<'a>, BufferError> {
         let typ = SvcType::new(reader.read_u16()?);
         let len = reader.read_u16()?;
-        /*
-         while value_len > 0 {
-            let value = match typ {
-                SvcType::ALPN => {
-                    let len = reader.read_u8()? as usize;
-                    value_len -= 1 + len;
-                    SvcParamValue::ALPN(reader.read_str(len)?)
-                }
-                SvcType::IPV4 => {
-                    value_len -= 4;
-                    SvcParamValue::IPV4(Ipv4Addr::from_bits(reader.read_u32_le()?))
-                }
-                SvcType::ECHO => {
-                    let slice = reader.read_slice(value_len)?;
-                    value_len = 0;
-                    SvcParamValue::ECHO(slice)
-                }
-                SvcType::IPV6 => {
-                    value_len -= 16;
-                    let slice = reader.read_slice(16)?.try_into()?;
-                    SvcParamValue::IPV6(Ipv6Addr::from_octets(slice))
-                }
-                #[cfg(debug_assertions)]
-                _ => unreachable!("unknown svc typ-{:?}", typ),
-                #[cfg(not(debug_assertions))]
-                _ => continue,
-            };
-            values.push(value);
-        }
-         */
         Ok(SvcParam {
             typ,
             len,

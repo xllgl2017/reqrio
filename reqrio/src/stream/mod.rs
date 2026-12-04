@@ -26,7 +26,8 @@ pub use proxy::ProxyStream;
 #[cfg(feature = "quic")]
 pub use quic::QUICStream;
 use std::collections::HashMap;
-use std::io;
+use std::{fs, io};
+use std::path::Path;
 pub use tls_stream::*;
 pub use ws::*;
 pub use message::{StreamMessage, SendParam};
@@ -37,14 +38,63 @@ use crate::stream::http3::HTTP3Stream;
 #[cfg(feature = "quic")]
 use crate::stream::quic::QUICConnect;
 
-// static DNS: LazyLock<RwLock<HashMap<String, Arc<DNSCache>>>> = LazyLock::new(|| RwLock::new(HashMap::new()));
-
-
 pub struct ConnParam<'a> {
     pub url: &'a Url,
     pub proxy: &'a Proxy,
     pub timeout: &'a Timeout,
     pub ech: bool,
+}
+
+#[derive(Default)]
+pub struct ClientAuthentication {
+    pub(crate) ca: Vec<Certificate>,
+    pub(crate) client_certs: Vec<Certificate>,
+    /// der
+    pub(crate) client_key: Vec<u8>,
+}
+
+impl ClientAuthentication {
+    pub fn new(ca: Vec<Certificate>, cert: Vec<Certificate>, key: Vec<u8>) -> ClientAuthentication {
+        ClientAuthentication {
+            ca,
+            client_certs: cert,
+            client_key: key,
+        }
+    }
+
+    fn parse_pem_key(key: &str) -> Result<Vec<u8>, RlsError> {
+        let pem = key.trim().trim_prefix("-----BEGIN PRIVATE KEY-----")
+            .trim_suffix("-----END PRIVATE KEY-----");
+        base64::b64decode(pem.as_bytes())
+    }
+
+    pub fn from_pem_file(ca: impl AsRef<Path>, cert: impl AsRef<Path>, key: impl AsRef<Path>) -> HlsResult<ClientAuthentication> {
+        let ca = Certificate::from_pem_file(ca)?;
+        let cert = Certificate::from_pem_file(cert)?;
+        let key = Self::parse_pem_key(&fs::read_to_string(key.as_ref())?)?;
+        Ok(ClientAuthentication::new(ca, cert, key))
+    }
+
+    pub fn from_pem_file0(cert: impl AsRef<Path>, key: impl AsRef<Path>) -> HlsResult<ClientAuthentication> {
+        let cert = Certificate::from_pem_file(cert)?;
+        let key = Self::parse_pem_key(&fs::read_to_string(key.as_ref())?)?;
+        Ok(ClientAuthentication::new(vec![], cert, key))
+    }
+
+    pub fn from_ca_pem_file(ca: impl AsRef<Path>) -> HlsResult<ClientAuthentication> {
+        let ca = Certificate::from_pem_file(ca)?;
+        Ok(ClientAuthentication::new(ca, vec![], vec![]))
+    }
+
+    pub fn from_ca_pem(ca: impl AsRef<[u8]>) -> HlsResult<ClientAuthentication> {
+        let ca = Certificate::from_pem(ca)?;
+        Ok(ClientAuthentication::new(ca, vec![], vec![]))
+    }
+
+    pub fn with_pem_ca_file(mut self, ca: impl AsRef<Path>) -> HlsResult<ClientAuthentication> {
+        self.ca = Certificate::from_pem_file(ca)?;
+        Ok(self)
+    }
 }
 
 pub enum HTTPStream {
@@ -158,14 +208,14 @@ impl HTTPStream {
             #[cfg(feature = "quic")]
             h3 if h3 == ALPN::HTTP30 => {
                 let socket = std::net::UdpSocket::bind("0.0.0.0:0")?;
-                let (peer_addr,_ech)=dns::get_dns_sync(param.url.addr(), param.ech)?;
+                let peer_addr = dns::get_dns_sync(param.url.addr(), param.ech)?;
                 let stream = QUICStream::connect(socket, peer_addr, config, param.timeout.clone());
                 *self = Stream::connect_quic(finger.h3(), stream).wait()?;
                 Ok(ALPN::HTTP30)
             }
             _ => {
                 let _ = self.stream_mut().and_then(|stream| stream.shutdown().wait());
-                let (peer_addr, _ech) = dns::get_dns_sync(param.url.addr(), param.ech)?;
+                let peer_addr = dns::get_dns_sync(param.url.addr(), param.ech)?;
                 let addr = param.proxy.socket_addr(peer_addr)?;
                 let stream = std::net::TcpStream::connect_timeout(&addr, param.timeout.connect())?;
                 stream.set_read_timeout(Some(param.timeout.read()))?;
@@ -207,14 +257,14 @@ impl HTTPStream {
             #[cfg(feature = "quic")]
             h3 if h3 == ALPN::HTTP30 => {
                 let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await?;
-                let (peer_addr,_ech)=dns::get_dns_async(param.url.addr(), param.ech).await?;
+                let peer_addr = dns::get_dns_async(param.url.addr(), param.ech).await?;
                 let stream = QUICStream::connect(socket, peer_addr, config, param.timeout.clone());
                 *self = Stream::connect_quic(finger.h3(), stream).await?;
                 Ok(ALPN::HTTP30)
             }
             _ => {
                 if let Ok(stream) = self.stream_mut() { let _ = stream.shutdown().await; }
-                let (peer_addr, _ech) = dns::get_dns_async(param.url.addr(), param.ech).await?;
+                let peer_addr = dns::get_dns_async(param.url.addr(), param.ech).await?;
                 let addr = param.proxy.socket_addr_async(peer_addr).await?;
                 let connect = tokio::net::TcpStream::connect(addr);
                 let stream = tokio::time::timeout(param.timeout.connect(), connect).await

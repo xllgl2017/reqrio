@@ -1,7 +1,7 @@
 use super::super::Padding;
 use super::CipherType;
 use crate::base64;
-use crate::boring::BoringResExt;
+use crate::boring::BczExt;
 use crate::error::RlsResult;
 use crate::ffi::c_struct_free;
 use std::error::Error;
@@ -164,7 +164,7 @@ impl Cipher {
         self.padding = padding;
     }
 
-    pub fn init(&mut self, enc: c_int) -> Result<(), CipherError> {
+    pub fn init(&mut self, enc: c_int) -> Result<(), String> {
         unsafe {
             Cipher_init(
                 self,
@@ -174,11 +174,11 @@ impl Cipher {
                 0,
                 enc,
             )
-        }.ok(CipherError::CipherUpdateFail)
+        }.checked()
     }
 
 
-    pub fn encrypt(&mut self, context: impl AsRef<[u8]>) -> Result<Vec<u8>, CipherError> {
+    pub fn encrypt(&mut self, context: impl AsRef<[u8]>) -> Result<Vec<u8>, String> {
         self.init(1)?;
         let mut out = vec![0; context.as_ref().len() + 16];
         let padding = if !matches!(self.typ, CipherType::RC4) { self.padding.add_padding(context.as_ref()) } else { vec![] };
@@ -190,7 +190,7 @@ impl Cipher {
         Ok(out)
     }
 
-    pub fn decrypt(&mut self, context: impl AsRef<[u8]>) -> Result<Vec<u8>, CipherError> {
+    pub fn decrypt(&mut self, context: impl AsRef<[u8]>) -> Result<Vec<u8>, String> {
         self.init(0)?;
         let context = context.as_ref();
         let mut out = vec![0; context.len()];
@@ -201,7 +201,7 @@ impl Cipher {
         Ok(out)
     }
 
-    pub fn update(&self, context: &[u8], len: usize, out: &mut [u8]) -> Result<usize, CipherError> {
+    pub fn update(&self, context: &[u8], len: usize, out: &mut [u8]) -> Result<usize, String> {
         let mut out_len = 0;
         unsafe {
             CIPHER_update(
@@ -211,13 +211,13 @@ impl Cipher {
                 context.as_ptr(),
                 len as i32,
             )
-        }.ok(CipherError::CipherUpdateFail)?;
+        }.checked()?;
         Ok(out_len as usize)
     }
 
-    pub fn finalize(&self, out: &mut [u8]) -> Result<usize, CipherError> {
+    pub fn finalize(&self, out: &mut [u8]) -> Result<usize, String> {
         let mut final_len = 0;
-        unsafe { CIPHER_final(self, out.as_mut_ptr(), &mut final_len) }.ok(CipherError::CipherFinalize)?;
+        unsafe { CIPHER_final(self, out.as_mut_ptr(), &mut final_len) }.checked()?;
         Ok(final_len as usize)
     }
 }

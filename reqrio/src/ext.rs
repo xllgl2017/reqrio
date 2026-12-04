@@ -1,10 +1,11 @@
 use crate::error::HlsResult;
 use crate::packet::*;
-use crate::stream::{HTTPStream, Stream, StreamMessage};
+use crate::stream::{ClientAuthentication, HTTPStream, Stream, StreamMessage};
 use crate::*;
 use json::JsonValue;
 use std::collections::HashMap;
 use std::slice;
+use std::sync::Arc;
 
 pub trait ReqExt: Sized {
     fn header_mut(&mut self) -> &mut Header;
@@ -78,16 +79,16 @@ pub trait ReqExt: Sized {
 
     /// Enable mTLS and provide the client certificate.
     ///```no_run
+    /// use std::sync::Arc;
     /// use reqrio::*;
     ///
     /// let mut req=ScReq::new();
-    /// let certs=Certificate::from_pem_file("path/to/cert").unwrap();
-    /// let key=RsaKey::from_pri_pem_file("path/to/cert/key").unwrap();
-    /// req.set_mtls(certs,key,None);
+    /// let auth=Arc::new(ClientAuthentication::from_pem_file("path/to/ca","path/to/cert","path/to/key").unwrap());
+    /// req.set_client_auth(auth);
     /// ```
-    fn set_mtls(&mut self, certs: Vec<Certificate>, key: RsaKey, ca: Option<Vec<Certificate>>);
-    fn with_mtls(mut self, certs: Vec<Certificate>, key: RsaKey, ca: Option<Vec<Certificate>>) -> Self {
-        self.set_mtls(certs, key, ca);
+    fn set_client_auth(&mut self, auth: Arc<ClientAuthentication>);
+    fn with_client_auth(mut self, auth: Arc<ClientAuthentication>) -> Self {
+        self.set_client_auth(auth);
         self
     }
 

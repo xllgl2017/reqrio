@@ -1,4 +1,4 @@
-use crate::{Certificate, NamedCurve, RsaKey, TlsFinger, TlsSession, Version, ALPN};
+use crate::{Certificate, NamedCurve, TlsFinger, TlsSession, Version, ALPN};
 use std::sync::Arc;
 
 pub enum Config<'a> {
@@ -30,9 +30,9 @@ pub struct ClientConfig<'a> {
     /// TLS fingerprint information.
     pub fingerprint: &'a TlsFinger<'a>,
     /// Certificate used for mTLS client authentication.
-    pub client_cert: &'a mut Vec<Certificate>,
-    /// Certificate private key used for mTLS client authentication.
-    pub cert_key: &'a RsaKey,
+    pub client_cert: &'a Vec<Certificate>,
+    /// Certificate private key used for mTLS client authentication. key format is der.
+    pub cert_key: &'a [u8],
     /// Whether to verify the server certificate chain signature.
     pub verify: bool,
     /// Additional CA certificates used for self-signed certificates.
@@ -49,13 +49,13 @@ pub struct ClientConfig<'a> {
 pub struct ServerConfig<'a> {
     pub alpn: &'a ALPN,
     pub server_cert: &'a mut Vec<Certificate>,
-    pub ca: &'a mut Certificate,
-    pub cert_key: &'a RsaKey,
+    pub ca: &'a Certificate,
+    pub cert_key: &'a [u8],
     pub verify: bool,
     pub ca_certs: &'a Vec<Certificate>,
     pub key_log: Option<Arc<String>>,
     /// TLS handshake version. The config value takes priority; otherwise the first available value is selected automatically.
     pub version: Version,
     /// Key exchange algorithm. The config value takes priority; otherwise the last available value is selected automatically.
-    pub named_curve: NamedCurve
+    pub named_curve: NamedCurve,
 }

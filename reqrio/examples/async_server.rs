@@ -25,17 +25,16 @@ async fn main() {
     #[cfg(feature = "log")]
     test_log();
     let listen = TcpListener::bind("0.0.0.0:7878").unwrap();
-    let cert = fs::read(r"C:\Users\XLX\Desktop\xnm\1\server.crt").unwrap();
-    let mut certificates = Certificate::from_pem(cert).unwrap();
-    let key = fs::read(r"C:\Users\XLX\Desktop\xnm\1\server.key").unwrap();
-    let pri_key = RsaKey::from_pri_pem(key).unwrap();
+    let cert = r"C:\Users\XLX\Desktop\xnm\1\server.crt";
+    let key = r"C:\Users\XLX\Desktop\xnm\1\server.key";
+    let auth = ClientAuthentication::from_pem_file0(cert, key).unwrap();
     loop {
         let (stream, addr) = listen.accept().unwrap();
         println!("Accepted connection from {}", addr);
         let tls_stream = TlsStream::accept(stream, ServerConfig {
             alpn: &ALPN::HTTP11,
             ca: &mut Certificate::none(),
-            server_cert: &mut certificates,
+            server_cert: &mut auth,
             cert_key: &pri_key,
             verify: false,
             ca_certs: &vec![],

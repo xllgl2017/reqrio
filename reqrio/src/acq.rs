@@ -19,9 +19,7 @@ pub struct AcReq {
     verify: bool,
     auto_redirect: bool,
     redirect_times: i32,
-    certs: Vec<Certificate>,
-    key: RsaKey,
-    ca_certs: Vec<Certificate>,
+    client_auth: Arc<ClientAuthentication>,
     alpn: ALPN,
     key_log: Option<Arc<String>>,
     url: Url,
@@ -43,9 +41,7 @@ impl Default for AcReq {
             verify: true,
             auto_redirect: true,
             redirect_times: i32::MAX,
-            certs: vec![],
-            key: RsaKey::none(),
-            ca_certs: vec![],
+            client_auth: Arc::new(ClientAuthentication::default()),
             alpn: ALPN::HTTP20,
             key_log: None,
             url: Default::default(),
@@ -221,10 +217,10 @@ impl AcReq {
                 alpn: &self.alpn,
                 sni: url.unwrap_or(&self.url).sni(),
                 fingerprint: self.fingerprint.tls(),
-                client_cert: &mut self.certs,
-                cert_key: &self.key,
+                client_cert: &self.client_auth.client_certs,
+                cert_key: &self.client_auth.client_key,
                 verify: self.verify,
-                ca_certs: &mut self.ca_certs,
+                ca_certs: &self.client_auth.ca,
                 key_log: self.key_log.clone(),
                 session: self.tls_session.take(),
                 version: self.version,
@@ -352,10 +348,8 @@ impl ReqExt for AcReq {
         self.version = version;
     }
 
-    fn set_mtls(&mut self, certs: Vec<Certificate>, key: RsaKey, ca: Option<Vec<Certificate>>) {
-        self.certs = certs;
-        self.key = key;
-        self.ca_certs = ca.unwrap_or(vec![]);
+    fn set_client_auth(&mut self, auth: Arc<ClientAuthentication>) {
+        self.client_auth = auth;
     }
 
     fn set_tls_session(&mut self, tls_session: Option<TlsSession>) {

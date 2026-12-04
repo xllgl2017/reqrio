@@ -81,17 +81,18 @@ pub enum DNSValue<'a> {
         target: Domain<'a>,
         params: Vec<SvcParam<'a>>,
     },
-    RRSIG {
-        covered: u16,
-        alg: u8,
-        labels: u8,
-        ttl: u32,
-        sign_expire: u32,
-        sign_incept: u32,
-        tag: u16,
-        domain: Domain<'a>,
-        sign: Buf<'a>,
-    },
+    RRSIG(Buf<'a>),
+    // RRSIG {
+    //     covered: u16,
+    //     alg: u8,
+    //     labels: u8,
+    //     ttl: u32,
+    //     sign_expire: u32,
+    //     sign_incept: u32,
+    //     tag: u16,
+    //     domain: Domain<'a>,
+    //     sign: Buf<'a>,
+    // },
     Null,
 }
 
@@ -142,27 +143,28 @@ impl<'b, 'a: 'b> DNSValue<'a> {
                 })
             }
             DnsType::RRSIG => {
-                let start = reader.position();
-                let covered = reader.read_u16().unwrap();
-                let alg = reader.read_u8().unwrap();
-                let labels = reader.read_u8().unwrap();
-                let ttl = reader.read_u32().unwrap();
-                let sign_expire = reader.read_u32().unwrap();
-                let sign_incept = reader.read_u32().unwrap();
-                let tag = reader.read_u16().unwrap();
-                let domain = Domain::from_reader(reader).unwrap();
-                let sign = Buf::new_ref(reader.read_slice(start + len - reader.position())?);
-                Ok(DNSValue::RRSIG {
-                    covered,
-                    alg,
-                    labels,
-                    ttl,
-                    sign_expire,
-                    sign_incept,
-                    tag,
-                    domain,
-                    sign,
-                })
+                Ok(DNSValue::Soa(Buf::new_ref(reader.read_slice(len)?)))
+                // let start = reader.position();
+                // let covered = reader.read_u16().unwrap();
+                // let alg = reader.read_u8().unwrap();
+                // let labels = reader.read_u8().unwrap();
+                // let ttl = reader.read_u32().unwrap();
+                // let sign_expire = reader.read_u32().unwrap();
+                // let sign_incept = reader.read_u32().unwrap();
+                // let tag = reader.read_u16().unwrap();
+                // let domain = Domain::from_reader(reader).unwrap();
+                // let sign = Buf::new_ref(reader.read_slice(start + len - reader.position())?);
+                // Ok(DNSValue::RRSIG {
+                //     covered,
+                //     alg,
+                //     labels,
+                //     ttl,
+                //     sign_expire,
+                //     sign_incept,
+                //     tag,
+                //     domain,
+                //     sign,
+                // })
             }
             _ => unreachable!("unknown dns-{:?}", typ)
         }
