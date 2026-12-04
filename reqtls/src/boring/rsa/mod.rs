@@ -1,18 +1,19 @@
-use crate::boring::bindings::*;
-use crate::boring::BoringResExt;
-use crate::error::RlsResult;
-use crate::ffi::CPointer;
-use crate::RlsError;
-use bindings::*;
-use std::ptr::null_mut;
-pub use key::RsaKey;
-pub use padding::RsaPadding;
-
 pub mod certificate;
 // #[allow(dead_code)]
 pub(crate) mod bindings;
 mod key;
 mod padding;
+
+use crate::RlsError;
+use crate::boring::BoringResExt;
+use crate::boring::bindings::*;
+use crate::error::RlsResult;
+use crate::ffi::CPointer;
+use bindings::*;
+use std::ptr::null_mut;
+pub use key::RsaKey;
+pub use padding::RsaPadding;
+
 
 pub struct RsaCipher {
     ctx: CPointer<EVP_PKEY_CTX>,
@@ -88,7 +89,6 @@ mod tests {
         assert!(key.to_pub_pem().unwrap().starts_with("-----BEGIN PUBLIC KEY-----"));
         assert!(key.to_pri_der().is_ok());
         assert!(key.to_pub_der().is_ok());
-        println!("{:?}",key.to_pub_der().unwrap().as_slice());
         let nkey = RsaKey::from_pub_der(key.to_pub_der().unwrap().as_slice()).unwrap();
         let rsa = RsaCipher::from_rsa_key(&nkey).unwrap();
         let encrypted = rsa.encrypt("adsdfds").unwrap();

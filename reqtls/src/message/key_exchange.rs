@@ -44,7 +44,6 @@ impl NamedCurve {
     pub const FFDHE4096: NamedCurve = NamedCurve::new(0x0102);
     pub const FFDHE6144: NamedCurve = NamedCurve::new(0x0103);
     pub const FFDHE8192: NamedCurve = NamedCurve::new(0x0104);
-    pub const ECC_SM2: NamedCurve = NamedCurve::new(0xFFFF);
     pub const PreMaster: NamedCurve = NamedCurve::new(0xFFFE);
 
     pub const ALL: [NamedCurve; 13] = [
@@ -84,7 +83,7 @@ impl NamedCurve {
             NamedCurve::FFDHE4096 => "FFDHE4096",
             NamedCurve::FFDHE6144 => "FFDHE6144",
             NamedCurve::FFDHE8192 => "FFDHE8192",
-            NamedCurve::ECC_SM2 => "ECC_SM2",
+            NamedCurve::PreMaster => "PreMaster",
             _ => "Reserved"
         }
     }
@@ -163,7 +162,7 @@ impl<'a> ServerHellmanParam<'a> {
             res.signature_algorithm = SignatureAlgorithm::new(reader.read_u16()?);
         } else {
             res.named_curve = NamedCurve::PreMaster;
-            res.signature_algorithm = SignatureAlgorithm::new(0);
+            res.signature_algorithm = SignatureAlgorithm::ECC_SM2_ASN1;
         }
         res.signature_len = reader.read_u16()?;
         res.signature = Buf::new_ref(reader.read_slice(res.signature_len as usize)?);

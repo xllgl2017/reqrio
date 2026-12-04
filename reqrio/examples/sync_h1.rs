@@ -1,9 +1,8 @@
 use reqrio::*;
 use std::sync::LazyLock;
-use std::{env, fs, slice};
-use std::alloc::{AllocError, Allocator, Layout};
-use std::os::raw::c_void;
-use std::ptr::NonNull;
+use std::{env, fs};
+use std::os::raw::c_int;
+use std::ptr::null;
 
 #[allow(unused)]
 static TOKEN: LazyLock<String> = LazyLock::new(|| fs::read_to_string("TOKEN").unwrap_or(env::var("REQRIO_TOKEN").unwrap_or("".to_string())));
@@ -55,7 +54,7 @@ fn main() {
     let t = Time::now();
     let mut req = ScReq::new()
         .with_alpn(ALPN::HTTP11)
-        .with_verify(false)
+        .with_verify(true)
         .with_timeout(Timeout::new_same(3000, 1))
         .with_key_log("2.log")
         // .with_env_key_log()
@@ -117,13 +116,13 @@ fn main() {
     // let res1 = req.get("https://m.so.com", None).unwrap();
 
     // let res1 = req.get("https://bb.com.br/", None).unwrap();
-    // let res1 = req.get("https://cn.bing.com", None).unwrap();
+    let res1 = req.get("https://cn.bing.com", None).unwrap();
     // let res1=req.get("https://httpbin.org/bytes/65536",None).unwrap();
     // let session = req.tls_session().cloned();
     // println!("{:#?}", session);
     // req.set_tls_session(session);
     // req.re_conn(None).unwrap();
-    let res1 = req.get("https://signin.aws.amazon.com/signup?request_type=register", None).unwrap();
+    // let res1 = req.get("https://signin.aws.amazon.com/signup?request_type=register", None).unwrap();
     assert_eq!(res1.status(), HttpStatus::OK);
     // let j = res1.json().unwrap();ip.dst == 192.168.34.19
     // assert!(j["slideshow"].is_object());

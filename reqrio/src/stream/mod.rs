@@ -46,19 +46,19 @@ pub struct ConnParam<'a> {
 }
 
 #[derive(Default)]
-pub struct ClientAuthentication {
-    pub(crate) ca: Vec<Certificate>,
-    pub(crate) client_certs: Vec<Certificate>,
+pub struct CertAuth {
+    pub ca: Vec<Certificate>,
+    pub cert: Vec<Certificate>,
     /// der
-    pub(crate) client_key: Vec<u8>,
+    pub key: Vec<u8>,
 }
 
-impl ClientAuthentication {
-    pub fn new(ca: Vec<Certificate>, cert: Vec<Certificate>, key: Vec<u8>) -> ClientAuthentication {
-        ClientAuthentication {
+impl CertAuth {
+    pub fn new(ca: Vec<Certificate>, cert: Vec<Certificate>, key: Vec<u8>) -> CertAuth {
+        CertAuth {
             ca,
-            client_certs: cert,
-            client_key: key,
+            cert,
+            key,
         }
     }
 
@@ -68,30 +68,46 @@ impl ClientAuthentication {
         base64::b64decode(pem.as_bytes())
     }
 
-    pub fn from_pem_file(ca: impl AsRef<Path>, cert: impl AsRef<Path>, key: impl AsRef<Path>) -> HlsResult<ClientAuthentication> {
+    pub fn from_pem_file(ca: impl AsRef<Path>, cert: impl AsRef<Path>, key: impl AsRef<Path>) -> HlsResult<CertAuth> {
         let ca = Certificate::from_pem_file(ca)?;
         let cert = Certificate::from_pem_file(cert)?;
         let key = Self::parse_pem_key(&fs::read_to_string(key.as_ref())?)?;
-        Ok(ClientAuthentication::new(ca, cert, key))
+        Ok(CertAuth::new(ca, cert, key))
     }
 
-    pub fn from_pem_file0(cert: impl AsRef<Path>, key: impl AsRef<Path>) -> HlsResult<ClientAuthentication> {
+    pub fn from_pem_file0(cert: impl AsRef<Path>, key: impl AsRef<Path>) -> HlsResult<CertAuth> {
         let cert = Certificate::from_pem_file(cert)?;
         let key = Self::parse_pem_key(&fs::read_to_string(key.as_ref())?)?;
-        Ok(ClientAuthentication::new(vec![], cert, key))
+        Ok(CertAuth::new(vec![], cert, key))
     }
 
-    pub fn from_ca_pem_file(ca: impl AsRef<Path>) -> HlsResult<ClientAuthentication> {
+    pub fn from_der(ca:impl AsRef<[u8]>,der: impl AsRef<[u8]>, key: Vec<u8>) -> HlsResult<CertAuth> {
+        let ca=Certificate::from_der(ca)?;
+        let cert = Certificate::from_der(der)?;
+        Ok(CertAuth::new(vec![ca], vec![cert], key))
+    }
+
+    pub fn from_der0(der: impl AsRef<[u8]>, key: Vec<u8>) -> HlsResult<CertAuth> {
+        let cert = Certificate::from_der(der.as_ref())?;
+        Ok(CertAuth::new(vec![], vec![cert], key))
+    }
+
+    pub fn from_ca_pem_file(ca: impl AsRef<Path>) -> HlsResult<CertAuth> {
         let ca = Certificate::from_pem_file(ca)?;
-        Ok(ClientAuthentication::new(ca, vec![], vec![]))
+        Ok(CertAuth::new(ca, vec![], vec![]))
     }
 
-    pub fn from_ca_pem(ca: impl AsRef<[u8]>) -> HlsResult<ClientAuthentication> {
+    pub fn from_ca_pem(ca: impl AsRef<[u8]>) -> HlsResult<CertAuth> {
         let ca = Certificate::from_pem(ca)?;
-        Ok(ClientAuthentication::new(ca, vec![], vec![]))
+        Ok(CertAuth::new(ca, vec![], vec![]))
     }
 
-    pub fn with_pem_ca_file(mut self, ca: impl AsRef<Path>) -> HlsResult<ClientAuthentication> {
+    pub fn from_ca_der(ca: impl AsRef<[u8]>) -> HlsResult<CertAuth> {
+        let ca = Certificate::from_der(ca)?;
+        Ok(CertAuth::new(vec![ca], vec![], vec![]))
+    }
+
+    pub fn with_pem_ca_file(mut self, ca: impl AsRef<Path>) -> HlsResult<CertAuth> {
         self.ca = Certificate::from_pem_file(ca)?;
         Ok(self)
     }

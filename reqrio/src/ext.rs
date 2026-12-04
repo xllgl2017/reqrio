@@ -1,6 +1,6 @@
 use crate::error::HlsResult;
 use crate::packet::*;
-use crate::stream::{ClientAuthentication, HTTPStream, Stream, StreamMessage};
+use crate::stream::{CertAuth, HTTPStream, Stream, StreamMessage};
 use crate::*;
 use json::JsonValue;
 use std::collections::HashMap;
@@ -83,11 +83,11 @@ pub trait ReqExt: Sized {
     /// use reqrio::*;
     ///
     /// let mut req=ScReq::new();
-    /// let auth=Arc::new(ClientAuthentication::from_pem_file("path/to/ca","path/to/cert","path/to/key").unwrap());
+    /// let auth=Arc::new(CertAuth::from_pem_file("path/to/ca","path/to/cert","path/to/key").unwrap());
     /// req.set_client_auth(auth);
     /// ```
-    fn set_client_auth(&mut self, auth: Arc<ClientAuthentication>);
-    fn with_client_auth(mut self, auth: Arc<ClientAuthentication>) -> Self {
+    fn set_client_auth(&mut self, auth: Arc<CertAuth>);
+    fn with_client_auth(mut self, auth: Arc<CertAuth>) -> Self {
         self.set_client_auth(auth);
         self
     }

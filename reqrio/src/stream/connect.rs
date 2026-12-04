@@ -75,10 +75,6 @@ impl<'a, S> TlsConnecting<'a, S> {
         let Config::Server(ref mut config) = self.config else { return Ok(false) };
         self.sent_server_hello = true;
         let tls_stream = self.state.deref_mut();
-        let mut certificates = Certificates::default();
-        for certificate in config.server_cert.iter_mut() {
-            certificates.add_certificate(certificate.as_der()?);
-        }
         match tls_stream.conn.version() {
             Version::TLS_1_2 | Version::TLCP => {
                 tls_stream.write_buffer.write_u8(RecordType::ApplicationData.into_inner())?;
@@ -86,7 +82,7 @@ impl<'a, S> TlsConnecting<'a, S> {
                 let start = tls_stream.write_buffer.end();
                 tls_stream.write_buffer.write_u16(0)?;
                 tls_stream.write_buffer.filled_mut()[0] = RecordType::HandShake.into_inner();
-                certificates.write_to(&mut tls_stream.write_buffer, tls_stream.conn.version())?;
+                Certificates::build(&mut tls_stream.write_buffer, tls_stream.conn.version(), config.server_cert)?;
                 tls_stream.conn.gen_server_hello(&mut tls_stream.write_buffer, config.cert_key)?;
                 tls_stream.write_buffer.write_u16_in(3, (tls_stream.write_buffer.len() - 5) as u16)?;
                 tls_stream.conn.update_session(&tls_stream.write_buffer.filled()[5..])?;
@@ -102,7 +98,7 @@ impl<'a, S> TlsConnecting<'a, S> {
                 writer.write_u16((1 + config.alpn.value().len()) as u16)?;
                 writer.write_u8(config.alpn.value().len() as u8)?;
                 writer.write_slice(config.alpn.value().as_bytes())?;
-                certificates.write_to(writer, tls_stream.conn.version())?;
+                Certificates::build(&mut tls_stream.write_buffer, tls_stream.conn.version(), config.server_cert)?;
                 tls_stream.conn.gen_server_hello(writer, config.cert_key)?;
                 let len = tls_stream.conn.make_message(RecordType::HandShake, writer.filled(), tls_stream.write_buffer.unfilled())?;
                 tls_stream.write_buffer.add_len(len);

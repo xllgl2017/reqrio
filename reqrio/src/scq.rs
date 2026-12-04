@@ -1,6 +1,6 @@
 use crate::body::Body;
 use crate::ext::{ReqPriExt, ReqUrl};
-use crate::stream::{ClientAuthentication, HTTPStream, SendParam, Stream};
+use crate::stream::{CertAuth, HTTPStream, SendParam, Stream};
 use crate::*;
 use json::JsonValue;
 use std::borrow::Cow;
@@ -17,7 +17,7 @@ pub struct ScReq {
     verify: bool,
     auto_redirect: bool,
     redirect_times: i32,
-    client_auth: Arc<ClientAuthentication>,
+    client_auth: Arc<CertAuth>,
     alpn: ALPN,
     key_log: Option<Arc<String>>,
     url: Url,
@@ -39,7 +39,7 @@ impl Default for ScReq {
             verify: true,
             auto_redirect: true,
             redirect_times: i32::MAX,
-            client_auth: Arc::new(ClientAuthentication::default()),
+            client_auth: Arc::new(CertAuth::default()),
             alpn: ALPN::HTTP20,
             key_log: None,
             url: Url::default(),
@@ -214,8 +214,8 @@ impl ScReq {
                 sni: url.unwrap_or(&self.url).sni(),
                 alpn: &self.alpn,
                 fingerprint: self.fingerprint.tls(),
-                client_cert: &self.client_auth.client_certs,
-                cert_key: &self.client_auth.client_key,
+                client_cert: &self.client_auth.cert,
+                cert_key: &self.client_auth.key,
                 verify: self.verify,
                 ca_certs: &self.client_auth.ca,
                 key_log: self.key_log.clone(),
@@ -348,7 +348,7 @@ impl ReqExt for ScReq {
         self.version = version;
     }
 
-    fn set_client_auth(&mut self, auth: Arc<ClientAuthentication>) {
+    fn set_client_auth(&mut self, auth: Arc<CertAuth>) {
         self.client_auth = auth;
     }
 

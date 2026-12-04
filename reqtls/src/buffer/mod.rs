@@ -551,6 +551,8 @@ impl BufPtr {
 
     pub fn len(&self) -> usize { self.len }
 
+    pub fn len_mut(&mut self) -> &mut usize { &mut self.len }
+
     pub fn check_ptr(&mut self, len: usize) -> Result<(), BufferError> {
         if self.is_null() || len == usize::MAX { return Err(BufferError::Nullptr); };
         self.len = len;

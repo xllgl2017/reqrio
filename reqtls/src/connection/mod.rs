@@ -229,38 +229,25 @@ impl Connection {
         }
     }
 
-    fn gen_key_sign_data(&mut self, server_key: &ServerKeyExchange, key: &mut Sm2Key) -> RlsResult<Vec<u8>> {
+    fn update_sign(&mut self, server_key: &ServerKeyExchange, signer: &mut AlgoSigner) -> RlsResult<()> {
+        signer.update(self.derived.client_random)?;
+        signer.update(self.derived.server_random)?;
         match self.version {
             Version::TLCP => {
-                let mut sign_data = Vec::with_capacity(1024);
-                sign_data.extend_from_slice(&self.derived.client_random);
-                sign_data.extend_from_slice(&self.derived.server_random);
-                for certificate in self.certificates.iter_mut() {
-                    let pubkey = certificate.pubkey().unwrap();
-                    let key_usage = certificate.key_usage();
-                    // let (pubkey, key_usage) = certificate.sm2_pub_key()?;
-                    if key_usage.contains(&KeyUsage::DigitalSignature) && key.is_null() {
-                        *key = Sm2Key::from_pub_key(pubkey.as_slice())?;
-                    } else if key_usage.contains(&KeyUsage::KeyEncipherment) {
-                        let len = certificate.as_der()?.len() as u32;
-                        sign_data.extend_from_slice(&len.to_be_bytes()[1..]);
-                        sign_data.extend_from_slice(certificate.as_der()?);
-                    }
-                    if !key.is_null() && sign_data.len() > 64 { break; }
-                }
-                Ok(sign_data)
+                let cert = self.certificates.iter_mut().find(|x| x.key_usage().contains(&KeyUsage::KeyEncipherment))
+                    .ok_or(HandShakeError::MissingKeyEncCert)?;
+                let der = cert.as_der()?;
+                signer.update(&(der.len() as u32).to_be_bytes()[1..])?;
+                signer.update(der.as_slice())?;
             }
             _ => {
-                let mut sign_data = Vec::with_capacity(512);
-                sign_data.extend_from_slice(&self.derived.client_random);
-                sign_data.extend_from_slice(&self.derived.server_random);
-                sign_data.push(*server_key.hellman_param().curve_type() as u8);
-                sign_data.extend(server_key.hellman_param().named_curve().as_u16().to_be_bytes());
-                sign_data.push(server_key.hellman_param().pub_key().len() as u8);
-                sign_data.extend(server_key.hellman_param().pub_key().as_ref());
-                Ok(sign_data)
+                signer.update([*server_key.hellman_param().curve_type() as u8])?;
+                signer.update(server_key.hellman_param().named_curve().as_u16().to_be_bytes())?;
+                signer.update([server_key.hellman_param().pub_key().len() as u8])?;
+                signer.update(server_key.hellman_param().pub_key().as_slice())?;
             }
         }
+        Ok(())
     }
 
     pub fn verify_cert(&mut self, verify: CertificateVerify<'_>, server: bool) -> RlsResult<()> {
@@ -307,19 +294,11 @@ impl Connection {
         self.named_curve = *server_key.hellman_param().named_curve();
         #[cfg(feature = "log")]
         info!("[ExchangeKey] algorithm={}; curve={:?}; verify={}", self.sig_alg.spec(), self.named_curve, self.verify);
-        match (self.verify, self.version) {
-            (true, Version::TLCP) => {
-                let mut key = Sm2Key::none();
-                let sign_data = self.gen_key_sign_data(&server_key, &mut key)?;
-                key.verify_asn1(sign_data, server_key.hellman_param().signature().as_ref())?;
-            }
-            (true, _) => {
-                let sign_data = self.gen_key_sign_data(&server_key, &mut Sm2Key::none())?;
-                let mut signature = AlgoSigner::new(self.certificates[0].pubkey()?.as_slice(), self.sig_alg, 0)?;
-                signature.update(sign_data)?;
-                signature.verify_final(server_key.hellman_param().signature().as_ref())?;
-            }
-            (_, _) => {}
+        if self.verify {
+            let cert = self.certificates.iter().find(|x| x.key_usage().contains(&KeyUsage::DigitalSignature))
+                .ok_or(HandShakeError::MissingDigestSignCert)?;
+            let mut signer = AlgoSigner::new(cert.pubkey()?.as_slice(), server_key.hellman_param().signature_algorithm(), 0)?;
+            self.update_sign(&server_key, &mut signer)?;
         }
         self.exchange_pub_key = Buf::Vec(server_key.hellman_param().pub_key().to_vec());
         Ok(())
@@ -338,19 +317,15 @@ impl Connection {
         let mut pubkey = vec![0; self.named_curve.pubkey_len()];
         unsafe { Connection_get_pubkey(self, pubkey.as_mut_ptr(), &mut pubkey_len) }.checked()?;
         assert_eq!(pubkey_len, pubkey.len());
-        // if pubkey.is_null() { return Err(HandShakeError::SecretPubKeyNull.into()); }
-        // let pubkey = unsafe { slice::from_raw_parts(pubkey, pubkey_len) };
         match (self.named_curve, self.version) {
             (NamedCurve::PreMaster, Version::TLCP) => {
                 debug_assert_eq!(self.version, Version::TLCP);
-                let pubkey = self.certificates.iter_mut().find_map(|cert| {
+                let en_pubkey = self.certificates.iter_mut().find_map(|cert| {
                     if cert.key_usage().contains(&KeyUsage::KeyEncipherment) {
                         cert.pubkey().ok()
                     } else { None }
-                    // let cert = cert.sm2_pub_key().ok().filter(|x| x.1 & 0x20 == 0x20);
-                    // cert.map(|x| x.0)
                 }).ok_or(HandShakeError::MissingPubkey)?;
-                let sm2_key = Sm2Key::from_pub_key(pubkey.as_slice())?;
+                let sm2_key = Sm2Key::from_pub_key(&en_pubkey.as_slice()[26..])?;
                 let pubkey = sm2_key.encrypt_premaster(pubkey.as_slice())?;
                 Ok(Buf::Vec(pubkey))
             }
@@ -442,11 +417,9 @@ impl Connection {
                 let mut pubkey_len = 0;
                 let mut pubkey = vec![0; self.named_curve.pubkey_len()];
                 unsafe { Connection_get_pubkey(self, pubkey.as_mut_ptr(), &mut pubkey_len) }.checked()?;
-                // if pubkey.is_null() { return Err(HandShakeError::SecretPubKeyNull.into()); }
                 server_key_exchange.hellman_param_mut().set_pub_key(Buf::Vec(pubkey));
-                let sign_data = self.gen_key_sign_data(&server_key_exchange, &mut Sm2Key::none())?;
                 let mut signer = AlgoSigner::new(pri_key_der, server_key_exchange.hellman_param().signature_algorithm(), 1)?;
-                signer.update(sign_data)?;
+                self.update_sign(&server_key_exchange, &mut signer)?;
                 server_key_exchange.hellman_param_mut().set_signature(Buf::Vec(signer.sign_final()?));
                 self.exchange_pub_key = Buf::Vec(server_key_exchange.hellman_param().pub_key().to_vec());
                 server_key_exchange.write_to(writer)?;
