@@ -48,11 +48,10 @@ pub struct ClientConfig<'a> {
 
 pub struct ServerConfig<'a> {
     pub alpn: &'a ALPN,
-    pub server_cert: &'a mut Vec<Certificate>,
-    pub ca: &'a Certificate,
+    pub server_cert: &'a Vec<Certificate>,
     pub cert_key: &'a [u8],
     pub verify: bool,
-    pub ca_certs: &'a Vec<Certificate>,
+    pub ca: &'a Vec<Certificate>,
     pub key_log: Option<Arc<String>>,
     /// TLS handshake version. The config value takes priority; otherwise the first available value is selected automatically.
     pub version: Version,

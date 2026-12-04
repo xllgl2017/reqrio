@@ -27,17 +27,16 @@ async fn main() {
     let listen = TcpListener::bind("0.0.0.0:7878").unwrap();
     let cert = r"C:\Users\XLX\Desktop\xnm\1\server.crt";
     let key = r"C:\Users\XLX\Desktop\xnm\1\server.key";
-    let auth = ClientAuthentication::from_pem_file0(cert, key).unwrap();
+    let auth = CertAuth::from_pem_file0(cert, key).unwrap();
     loop {
         let (stream, addr) = listen.accept().unwrap();
         println!("Accepted connection from {}", addr);
         let tls_stream = TlsStream::accept(stream, ServerConfig {
             alpn: &ALPN::HTTP11,
-            ca: &mut Certificate::none(),
-            server_cert: &mut auth,
-            cert_key: &pri_key,
+            ca: &auth.ca,
+            server_cert: &auth.cert,
+            cert_key: &auth.key,
             verify: false,
-            ca_certs: &vec![],
             key_log: Some(Arc::new("2.log".to_string())),
             version: Version::TLS_1_3,
             named_curve: NamedCurve::X25519,

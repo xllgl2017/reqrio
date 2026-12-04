@@ -1,11 +1,12 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::Arc;
 use std::time::Duration;
 #[cfg(feature = "aync")]
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use reqrio::*;
 
-fn gen_ca() -> (Vec<u8>, Vec<u8>) {
+fn gen_ca() -> (BufPtr, BufPtr) {
     let mut ca_signer = CertSigner::root_siger(2048).unwrap();
     ca_signer.set_expire(10).unwrap();
     //Country code, only two characters
@@ -20,10 +21,10 @@ fn gen_ca() -> (Vec<u8>, Vec<u8>) {
     ca_signer.add_extension(CertExtend::KeyIdentifier(vec![KeyIdentifier::Hash])).unwrap();
     ca_signer.add_extension(CertExtend::BasicConstraints(vec![BasicConstraint::Critical, BasicConstraint::Ca(true)])).unwrap();
     ca_signer.sign_by_self().unwrap();
-    (ca_signer.cert_mut().as_der().unwrap().to_vec(), ca_signer.key().to_pri_der().unwrap().as_slice().to_vec())
+    (ca_signer.cert_mut().as_der().unwrap(), ca_signer.key().to_pri_der().unwrap())
 }
 
-fn gen_server_cert(ca: &[u8], key: &[u8]) -> (Vec<u8>, Vec<u8>) {
+fn gen_server_cert(ca: &[u8], key: &[u8]) -> (BufPtr, BufPtr) {
     let ca = Certificate::from_der(ca).unwrap();
     let key = RsaKey::from_pri_der(key).unwrap();
     let mut signer = CertSigner::server_signer(2048, ca).unwrap();
@@ -40,14 +41,13 @@ fn gen_server_cert(ca: &[u8], key: &[u8]) -> (Vec<u8>, Vec<u8>) {
     signer.add_extension(CertExtend::KeyUsage(vec![KeyUsage::Critical, KeyUsage::DigitalSignature, KeyUsage::KeyEncipherment, KeyUsage::NonRepudiation])).unwrap();
     signer.add_extension(CertExtend::ExtKeyUsage(vec![KeyUsage::ServerAuth])).unwrap();
     signer.sign_by(&key).unwrap();
-    (signer.cert_mut().as_der().unwrap().to_vec(), signer.key().to_pri_der().unwrap().as_slice().to_vec())
+    (signer.cert_mut().as_der().unwrap(), signer.key().to_pri_der().unwrap())
 }
 
 
 #[cfg(all(feature = "aync", test))]
 fn aync_server(ca: &[u8], cert: &[u8], key: &[u8]) {
-    let mut cert = vec![Certificate::from_der(cert).unwrap()];
-    let key = RsaKey::from_pri_der(key).unwrap();
+    let auth = Arc::new(CertAuth::from_der(ca, cert, key.to_vec()).unwrap());
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().thread_stack_size(16 * 1024 * 1024).build().unwrap();
     let _ = rt.enter();
     rt.spawn(async move {
@@ -55,11 +55,10 @@ fn aync_server(ca: &[u8], cert: &[u8], key: &[u8]) {
         let (stream, _) = listen.accept().await.unwrap();
         let mut tls_stream = TlsStream::accept(stream, ServerConfig {
             alpn: &ALPN::HTTP11,
-            ca: &mut Certificate::none(),
-            server_cert: &mut cert,
-            cert_key: &key,
+            ca: &auth.ca,
+            server_cert: &auth.cert,
+            cert_key: &auth.key,
             verify: false,
-            ca_certs: &vec![],
             key_log: None,
             version: Version::TLS_1_2,
             named_curve: NamedCurve::X25519,
@@ -72,9 +71,9 @@ fn aync_server(ca: &[u8], cert: &[u8], key: &[u8]) {
     });
     rt.block_on(async move {
         tokio::time::sleep(Duration::from_secs(1)).await;
-        let cas = Certificate::from_der(ca).unwrap();
         let mut req = AcReq::new().with_verify(false);
-        req.set_client_auth(vec![], RsaKey::none(), Some(vec![cas]));
+        let auth = Arc::new(CertAuth::from_ca_der(ca).unwrap());
+        req.set_client_auth(auth);
         let resp = req.get("https://127.0.0.1:7877".sni("test.reqrio.org"), None).await.unwrap();
         assert_eq!(resp.status(), HttpStatus::OK);
     });
@@ -82,18 +81,16 @@ fn aync_server(ca: &[u8], cert: &[u8], key: &[u8]) {
 
 
 fn sync_server(ca: &[u8], cert: &[u8], key: &[u8]) {
-    let mut cert = vec![Certificate::from_der(cert).unwrap()];
-    let key = RsaKey::from_pri_der(key).unwrap();
+    let auth = Arc::new(CertAuth::from_der(ca, cert, key.to_vec()).unwrap());
     std::thread::spawn(move || {
         let listen = TcpListener::bind("0.0.0.0:7878").unwrap();
         let (stream, _) = listen.accept().unwrap();
         let mut tls_stream = TlsStream::accept(stream, ServerConfig {
             alpn: &ALPN::HTTP11,
-            ca: &mut Certificate::none(),
-            server_cert: &mut cert,
-            cert_key: &key,
+            ca: &auth.ca,
+            server_cert: &auth.cert,
+            cert_key: &auth.key,
             verify: false,
-            ca_certs: &vec![],
             key_log: None,
             version: Version::TLS_1_2,
             named_curve: NamedCurve::X25519,
@@ -105,9 +102,8 @@ fn sync_server(ca: &[u8], cert: &[u8], key: &[u8]) {
         }
     });
     std::thread::sleep(Duration::from_secs(1));
-    let cas = Certificate::from_der(ca).unwrap();
     let mut req = ScReq::new();
-    req.set_client_auth(vec![], RsaKey::none(), Some(vec![cas]));
+    req.set_client_auth(Arc::new(CertAuth::from_ca_der(ca).unwrap()));
     let resp = req.get("https://127.0.0.1:7878".sni("test.reqrio.org"), None).unwrap();
     assert_eq!(resp.status(), HttpStatus::OK);
 }

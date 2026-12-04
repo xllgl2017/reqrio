@@ -31,7 +31,7 @@ impl SignatureAlgorithm {
             SignatureAlgorithm::RSA_PKCS1_SHA256 => unsafe { EVP_sha256() },
             SignatureAlgorithm::RSA_PKCS1_SHA384 => unsafe { EVP_sha384() }
             SignatureAlgorithm::RSA_PKCS1_SHA512 => unsafe { EVP_sha512() }
-            SignatureAlgorithm::SM2_ASN1 => unsafe { EVP_sm3() }
+            SignatureAlgorithm::ECC_SM2_ASN1 => unsafe { EVP_sm3() }
             _ => null_mut(),
         }
     }
@@ -93,7 +93,7 @@ impl SignatureAlgorithm {
     pub const SHA384_DSA: SignatureAlgorithm = SignatureAlgorithm::new(0x0502);
     pub const SHA512_DSA: SignatureAlgorithm = SignatureAlgorithm::new(0x0602);
     pub const SM2SIG_SM3: SignatureAlgorithm = SignatureAlgorithm::new(0x0708);
-    pub const SM2_ASN1: SignatureAlgorithm = SignatureAlgorithm::new(0xFFFF);
+    pub const ECC_SM2_ASN1: SignatureAlgorithm = SignatureAlgorithm::new(0xFFFF);
 
     pub const ALL: [SignatureAlgorithm; 23] = [
         SignatureAlgorithm::RSA_PKCS1_SHA1,
@@ -145,6 +145,7 @@ impl SignatureAlgorithm {
             SignatureAlgorithm::SHA256_DSA => "SHA256_DSA",
             SignatureAlgorithm::SHA384_DSA => "SHA384_DSA",
             SignatureAlgorithm::SHA512_DSA => "SHA512_DSA",
+            SignatureAlgorithm::ECC_SM2_ASN1 => "ECC_SM2_ASN1",
             _ => "Reserved"
         }
     }

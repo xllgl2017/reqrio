@@ -1,6 +1,13 @@
+use crate::H2FrameType;
+use crate::body::FormError;
 use crate::json::JsonError;
 use crate::pack::PackError;
-use reqtls::{hex, Alert, BufferError, RlsError, UrlError, ALPN, HandShakeError};
+use crate::packet::HeaderError;
+use crate::time::TimeError;
+use reqtls::cipher::CipherError;
+#[cfg(feature = "quic")]
+use reqtls::quic::QUICError;
+use reqtls::{hex, Alert, BufferError, CertError, HandShakeError, RlsError, UrlError, ALPN};
 use std::array::TryFromSliceError;
 use std::convert::Infallible;
 use std::error::Error;
@@ -14,13 +21,6 @@ use std::string::FromUtf8Error;
 use std::sync::PoisonError;
 #[cfg(feature = "aync")]
 use tokio::time::error::Elapsed;
-use reqtls::cipher::CipherError;
-#[cfg(feature = "quic")]
-use reqtls::quic::QUICError;
-use crate::body::FormError;
-use crate::H2FrameType;
-use crate::packet::HeaderError;
-use crate::time::TimeError;
 
 #[derive(Debug)]
 pub enum HlsError {
@@ -237,6 +237,12 @@ impl From<H2FrameType> for HlsError {
 impl From<HandShakeError> for HlsError {
     fn from(value: HandShakeError) -> Self {
         HlsError::Rls(RlsError::HandShake(value))
+    }
+}
+
+impl From<CertError> for HlsError {
+    fn from(value: CertError) -> Self {
+        HlsError::Rls(RlsError::Cert(value))
     }
 }
 

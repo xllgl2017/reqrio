@@ -294,15 +294,15 @@ mod gm_sm;
 pub use alpn::ALPN;
 pub use boring::{
     base64, certificate::CertStore, certificate::CertType, certificate::Certificate, cipher, hash,
-    hmac, AeadCtx, AeadDir, AlgoSigner, Cipher, CipherType, Padding, RsaCipher,
-    RsaKey, RsaPadding, SignatureAlgorithm, Aead, certificate::KeyUsage,
+    hmac, AeadCtx, AeadDir, AlgoSigner, Cipher, CipherType, Padding, RsaCipher, RsaKey, RsaPadding,
+    SignatureAlgorithm, Aead, certificate::KeyUsage, certificate::CertError,
 };
 #[cfg(feature = "cert_signer")]
 pub use boring::{
     certificate::BasicConstraint, certificate::CertExtend, certificate::CertSigner, certificate::DnType,
     certificate::KeyIdentifier, certificate::SubjectAltName,
 };
-pub use buffer::{u24, Buf, BufferError, Reader, Writer};
+pub use buffer::{u24, Buf, BufferError, Reader, Writer, BufPtr};
 pub use config::{ClientConfig, Config, ServerConfig};
 pub use connection::Connection;
 pub use error::{HandShakeError, RlsError};

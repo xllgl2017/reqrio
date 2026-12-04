@@ -3,10 +3,10 @@ mod siger;
 mod cert_type;
 
 use super::bindings::*;
-use crate::boring::{BczExt, BoringResExt};
+use crate::base64;
+use crate::boring::BoringResExt;
 use crate::error::RlsResult;
 use crate::ffi::c_struct_free;
-use crate::base64;
 pub use cert_type::CertType;
 #[cfg(feature = "cert_signer")]
 pub use siger::{BasicConstraint, CertExtend, CertSigner, DnType, KeyIdentifier, SubjectAltName};
@@ -28,6 +28,7 @@ pub enum CertError {
     InvalidDer,
     InvalidPem,
     WritePemFail,
+    WriteDerFail,
 }
 
 impl Display for CertError {
@@ -43,7 +44,7 @@ unsafe extern "C" {
     fn Certificate_free(cert: *mut Certificate);
     fn Certificate_as_pem(cert: *mut Certificate, out_len: *mut usize) -> *const u8;
     fn Certificate_from_der(cert: *mut Certificate, der: *const u8, der_len: usize) -> c_int;
-    fn Certificate_as_der(cert: *mut Certificate) -> c_int;
+    fn Certificate_as_der(cert: *const Certificate, out: *mut *mut u8, out_len: *mut usize) -> c_int;
     fn Certificate_pubkey(cert: *const Certificate, pubkey: *mut *mut u8, len: *mut usize) -> c_int;
     fn Certificate_get_aia(cert: *const Certificate, cert_aia: *mut CertAia) -> c_int;
     fn Certificate_get_type(cert: *const Certificate) -> c_int;
@@ -75,8 +76,6 @@ c_struct_free!(Certificate,  Certificate_free);
 #[repr(C)]
 pub struct Certificate {
     x509: *mut X509,
-    der: *mut u8,
-    der_len: usize,
     pem: *mut c_void,
 }
 
@@ -84,8 +83,6 @@ impl Certificate {
     pub fn none() -> Certificate {
         Certificate {
             x509: null_mut(),
-            der: null_mut(),
-            der_len: 0,
             pem: null_mut(),
         }
     }
@@ -156,11 +153,11 @@ impl Certificate {
         KeyUsage::new(unsafe { X509_get_key_usage(self.x509) })
     }
 
-    pub fn as_der(&mut self) -> RlsResult<&[u8]> {
-        unsafe {
-            Certificate_as_der(self).checked()?;
-            Ok(slice::from_raw_parts(self.der, self.der_len))
-        }
+    pub fn as_der(&self) -> Result<BufPtr, CertError> {
+        let mut der = BufPtr::nullptr();
+        unsafe { Certificate_as_der(self, der.ptr_mut(), der.len_mut()) }
+            .ok(CertError::WriteDerFail)?;
+        Ok(der)
     }
 
     pub fn cert_type(&self) -> CertType {
@@ -180,7 +177,7 @@ mod test {
         let mut aia = cert.aia().unwrap();
         assert_eq!(aia.next(), Some("http://www.microsoft.com/pkiops/certs/Microsoft%20TLS%20G2%20ECC%20CA%20OCSP%2002.crt"));
         assert_eq!(aia.next(), Some("http://caissuers.microsoft.com/pkiops/certs/Microsoft%20TLS%20G2%20ECC%20CA%20OCSP%2002.crt"));
-        assert_eq!(cert.pubkey().unwrap().as_slice(), [4, 148, 209, 49, 244, 189, 252, 47, 240, 89, 6, 223, 246, 120, 194, 27, 249, 29, 251, 161, 8, 26, 69, 237, 34, 220, 73, 246, 106, 132, 13, 104, 161, 181, 169, 216, 153, 16, 222, 102, 14, 254, 25, 117, 136, 25, 150, 205, 168, 68, 147, 228, 65, 61, 90, 143, 105, 189, 23, 96, 207, 243, 213, 246, 168]);
+        assert_eq!(cert.pubkey().unwrap().as_slice(), [48, 89, 48, 19, 6, 7, 42, 134, 72, 206, 61, 2, 1, 6, 8, 42, 134, 72, 206, 61, 3, 1, 7, 3, 66, 0, 4, 148, 209, 49, 244, 189, 252, 47, 240, 89, 6, 223, 246, 120, 194, 27, 249, 29, 251, 161, 8, 26, 69, 237, 34, 220, 73, 246, 106, 132, 13, 104, 161, 181, 169, 216, 153, 16, 222, 102, 14, 254, 25, 117, 136, 25, 150, 205, 168, 68, 147, 228, 65, 61, 90, 143, 105, 189, 23, 96, 207, 243, 213, 246, 168]);
     }
 
     #[test]

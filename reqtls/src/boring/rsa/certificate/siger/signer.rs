@@ -116,12 +116,6 @@ impl CertSigner {
         Ok(())
     }
 
-    // pub fn verify(&mut self) -> RlsResult<()> {
-    //     unsafe {
-    //         X509_verify(self.cert.x509, self.root.pub_key()?.as_mut_ptr())
-    //     }.ok("invalid cert".into())
-    // }
-
     pub fn key(&self) -> &RsaKey {
         &self.pkey
     }
@@ -154,7 +148,7 @@ mod tests {
         ca_signer.add_extension(CertExtend::KeyIdentifier(vec![KeyIdentifier::Hash])).unwrap();
         ca_signer.add_extension(CertExtend::BasicConstraints(vec![BasicConstraint::Critical, BasicConstraint::Ca(true)])).unwrap();
         ca_signer.sign_by_self().unwrap();
-        fs::write("ca.der", ca_signer.cert.as_der().unwrap()).unwrap();
+        fs::write("ca.der", ca_signer.cert.as_der().unwrap().as_slice()).unwrap();
 
         let mut signer = CertSigner::server_signer(2048, ca_signer.cert).unwrap();
         signer.set_expire(1).unwrap();
@@ -170,7 +164,7 @@ mod tests {
         signer.add_extension(CertExtend::KeyUsage(vec![KeyUsage::Critical, KeyUsage::DigitalSignature, KeyUsage::KeyEncipherment, KeyUsage::NonRepudiation])).unwrap();
         signer.add_extension(CertExtend::ExtKeyUsage(vec![KeyUsage::ServerAuth])).unwrap();
         signer.sign_by(&ca_signer.pkey).unwrap();
-        fs::write("s.der", signer.cert.as_der().unwrap()).unwrap();
+        fs::write("s.der", signer.cert.as_der().unwrap().as_slice()).unwrap();
 
         let mut signer = CertSigner::server_signer(2048, signer.root).unwrap();
         signer.set_expire(1).unwrap();
@@ -184,8 +178,9 @@ mod tests {
         signer.add_extension(CertExtend::KeyUsage(vec![KeyUsage::Critical, KeyUsage::DigitalSignature, KeyUsage::NonRepudiation])).unwrap();
         signer.add_extension(CertExtend::ExtKeyUsage(vec![KeyUsage::ClientAuth])).unwrap();
         signer.sign_by(&ca_signer.pkey).unwrap();
-        fs::write("c.der", signer.cert.as_der().unwrap()).unwrap();
-        assert!(signer.cert.as_pem().unwrap().starts_with(b"-----BEGIN CERTIFICATE-----"));
-        assert!(signer.cert.as_pem().unwrap().ends_with(b"-----END CERTIFICATE-----"))
+        fs::write("c.der", signer.cert.as_der().unwrap().as_slice()).unwrap();
+        let pem=std::str::from_utf8(signer.cert.as_pem().unwrap()).unwrap().trim();
+        assert!(pem.starts_with("-----BEGIN CERTIFICATE-----"));
+        assert!(pem.ends_with("-----END CERTIFICATE-----"))
     }
 }

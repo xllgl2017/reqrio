@@ -1,7 +1,6 @@
 mod finger;
 use reqrio::*;
 
-
 #[test]
 fn tlcp_sync() {
     let mut req = ScReq::new().with_fingerprint(finger::build_tlcp_finger());

@@ -1,7 +1,7 @@
 use super::HandshakeType;
 use crate::buffer::Buf;
 use crate::error::RlsResult;
-use crate::{u24, BufferError, CertType, CompressionMethod, Reader, SignatureAlgorithm, Version, Writer};
+use crate::{u24, BufferError, CertType, CompressionMethod, Reader, SignatureAlgorithm, Version, Writer, Certificate};
 #[cfg(debug_assertions)]
 use std::fmt::Debug;
 
@@ -50,6 +50,24 @@ impl<'a> Certificates<'a> {
         7 + self.certificates.iter().map(|x| 3 + x.len()).sum::<usize>()
     }
 
+    pub fn build(writer: &mut Writer, version: Version, certs: &Vec<Certificate>) -> Result<(), BufferError> {
+        writer.write_u8(HandshakeType::Certificate.into_inner())?;
+        let start = writer.end();
+        writer.write_u24(0)?;
+        if version == Version::TLS_1_3 { writer.write_u8(0)?; }
+        let cert_start = writer.end();
+        writer.write_u24(0)?;
+        for cert in certs {
+            let der = cert.as_der().or(Err(BufferError::Nullptr))?;
+            writer.write_u24(der.len() as u24)?;
+            writer.write_slice(der.as_slice())?;
+            if version == Version::TLS_1_3 { writer.write_u16(0)?; }
+        }
+        writer.write_u24_in(cert_start, (writer.end() - cert_start - 3) as u24)?;
+        writer.write_u24_in(start, (writer.end() - start - 3) as u24)?;
+        Ok(())
+    }
+
     pub fn write_to(self, writer: &mut Writer, version: Version) -> Result<(), BufferError> {
         writer.write_u8(self.handshake_type.into_inner())?;
         let start = writer.end();
@@ -71,8 +89,8 @@ impl<'a> Certificates<'a> {
         self.len() == 0
     }
 
-    pub fn add_certificate(&mut self, cert: &'a [u8]) {
-        self.certificates.push(Buf::new_ref(cert));
+    pub fn add_certificate(&mut self, buf: Buf<'a>) {
+        self.certificates.push(buf);
     }
 
     pub fn certificates(&self) -> &Vec<Buf<'_>> {

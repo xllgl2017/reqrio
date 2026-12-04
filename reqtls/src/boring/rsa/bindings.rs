@@ -197,7 +197,6 @@ unsafe extern "C" {
     pub(crate) fn BIO_s_mem() -> *const BIO_METHOD;
 
     pub(crate) fn BN_set_word(bn: *mut BIGNUM, value: u64) -> c_int;
-    pub(crate) fn BIO_get_data(bio: *const BIO) -> *const c_void;
 
     pub(crate) fn EVP_PKEY_assign_RSA(pkey: *mut EVP_PKEY, key: *mut RSA) -> c_int;
 

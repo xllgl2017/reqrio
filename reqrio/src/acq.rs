@@ -19,7 +19,7 @@ pub struct AcReq {
     verify: bool,
     auto_redirect: bool,
     redirect_times: i32,
-    client_auth: Arc<ClientAuthentication>,
+    client_auth: Arc<CertAuth>,
     alpn: ALPN,
     key_log: Option<Arc<String>>,
     url: Url,
@@ -41,7 +41,7 @@ impl Default for AcReq {
             verify: true,
             auto_redirect: true,
             redirect_times: i32::MAX,
-            client_auth: Arc::new(ClientAuthentication::default()),
+            client_auth: Arc::new(CertAuth::default()),
             alpn: ALPN::HTTP20,
             key_log: None,
             url: Default::default(),
@@ -217,8 +217,8 @@ impl AcReq {
                 alpn: &self.alpn,
                 sni: url.unwrap_or(&self.url).sni(),
                 fingerprint: self.fingerprint.tls(),
-                client_cert: &self.client_auth.client_certs,
-                cert_key: &self.client_auth.client_key,
+                client_cert: &self.client_auth.cert,
+                cert_key: &self.client_auth.key,
                 verify: self.verify,
                 ca_certs: &self.client_auth.ca,
                 key_log: self.key_log.clone(),
@@ -348,7 +348,7 @@ impl ReqExt for AcReq {
         self.version = version;
     }
 
-    fn set_client_auth(&mut self, auth: Arc<ClientAuthentication>) {
+    fn set_client_auth(&mut self, auth: Arc<CertAuth>) {
         self.client_auth = auth;
     }
 

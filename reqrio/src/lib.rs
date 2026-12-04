@@ -301,8 +301,8 @@ pub use reqrio_json as json;
 pub use reqtls::*;
 pub use scq::ScReq;
 pub use stream::{
-    Proxy, ProxyStream, ConnParam, WebSocket, TlsStream, Stream, StreamMessage, 
-    ClientAuthentication
+    Proxy, ProxyStream, ConnParam, WebSocket, TlsStream, Stream, StreamMessage,
+    CertAuth
 };
 #[cfg(feature = "quic")]
 pub use stream::QUICStream;

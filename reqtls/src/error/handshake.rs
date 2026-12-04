@@ -18,6 +18,8 @@ pub enum HandShakeError {
     DiffieHellmanFailed,
     MissingClientConfig,
     MissingServerConfig,
+    MissingDigestSignCert,
+    MissingKeyEncCert,
     InvalidShareSecret,
     SecretPubKeyNull,
     ExtendParseFailed,
