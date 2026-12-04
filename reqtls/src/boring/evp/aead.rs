@@ -26,19 +26,6 @@ pub enum Aead {
     SM4_CBC_SM3 = 0xF9,
 }
 
-impl Aead {
-    pub(crate) fn from_u16(v: u16) -> Option<Aead> {
-        match v {
-            0x01 => Some(Aead::AES_128_GCM),
-            0x02 => Some(Aead::AES_256_GCM),
-            0x03 => Some(Aead::ChaCha20_POLY1305),
-            0x04 => Some(Aead::AES_128_CCM),
-            0x05 => Some(Aead::AES_128_CCM_8),
-            _ => None
-        }
-    }
-}
-
 
 #[repr(C)]
 pub enum AeadDir {
@@ -161,6 +148,12 @@ impl AeadCtx {
     pub fn seal_bytes(&self, nonce: &[u8], aad: &[u8], plaintext: &[u8]) -> RlsResult<Vec<u8>> {
         debug_assert!(!self.is_null());
         let mut output = vec![0u8; plaintext.len() + 16];
+        let output_len = self.seal_extract(nonce, aad, plaintext, &mut output)?;
+        output.truncate(output_len);
+        Ok(output)
+    }
+
+    pub fn seal_extract(&self, nonce: &[u8], aad: &[u8], plaintext: &[u8], output: &mut [u8]) -> RlsResult<usize> {
         let mut output_len = 0usize;
         unsafe {
             AEAD_CTX_seal(
@@ -176,8 +169,7 @@ impl AeadCtx {
                 aad.len(),
             )
         }.ok(RlsError::AeadEncryptError)?;
-        output.truncate(output_len);
-        Ok(output)
+        Ok(output_len)
     }
 
     pub(crate) fn open(&self, nonce: &[u8], aad: &[u8], buf: &mut TlsDecodeBuffer) -> RlsResult<usize> {
@@ -203,6 +195,12 @@ impl AeadCtx {
     pub fn open_bytes(&self, nonce: &[u8], aad: &[u8], cipher_bytes: &[u8]) -> RlsResult<Vec<u8>> {
         debug_assert!(!self.is_null());
         let mut output = vec![0u8; cipher_bytes.len() - 16];
+        let output_len = self.open_extract(nonce, aad, cipher_bytes, &mut output)?;
+        output.truncate(output_len);
+        Ok(output)
+    }
+
+    pub fn open_extract(&self, nonce: &[u8], aad: &[u8], cipher_bytes: &[u8], output: &mut [u8]) -> RlsResult<usize> {
         let mut output_len = 0usize;
         unsafe {
             AEAD_CTX_open(
@@ -218,8 +216,7 @@ impl AeadCtx {
                 aad.len(),
             )
         }.ok(RlsError::AeadEncryptError)?;
-        output.truncate(output_len);
-        Ok(output)
+        Ok(output_len)
     }
 
     pub fn is_null(&self) -> bool {

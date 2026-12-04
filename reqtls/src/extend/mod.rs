@@ -2,19 +2,17 @@ mod formats;
 mod server_name;
 mod status;
 mod key_share;
-mod client_hello;
 mod certificate;
 mod psk_key;
 mod pre_share_key;
-mod ech;
+pub mod ech;
 #[cfg(feature = "quic")]
 mod quic;
 
 use crate::{ALPN, Buf, NamedCurve, REVERSED, SignatureAlgorithm, Version, rand};
 pub use certificate::CompressCertificate;
 pub use certificate::CompressionMethod;
-pub use client_hello::EncryptClientHello;
-pub use ech::EchConfig;
+pub use ech::ECHConfig;
 pub use formats::EcPointFormat;
 pub use key_share::KeyEntry;
 pub use psk_key::PskMode;

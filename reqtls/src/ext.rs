@@ -60,27 +60,31 @@ pub trait StreamHandle {
         let kea = param.conn.cipher_suite().exchange_alg();
         if !config.client_cert.is_empty() {
             //client certificate
-            let mut certificate = Certificates::default();
-            if let Some(cert) = config.client_cert.get_mut(0) {
-                certificate.add_certificate(cert.as_der()?.as_slice());
-            }
-            param.write_buffer.write_u8(RecordType::HandShake.into_inner())?;
-            param.write_buffer.write_u16(param.conn.version().into_inner())?;
-            param.write_buffer.write_u16(certificate.len() as u16)?;
-            param.conn.update_session(param.write_buffer.slice_at(offset + 5))?;
+            //TODO:
+            // let mut certificate = Certificates::default();
+            // if let Some(cert) = config.client_cert.get(0) {
+            //     certificate.add_certificate(cert.as_der()?);
+            // }
+            // param.write_buffer.write_u8(RecordType::HandShake.into_inner())?;
+            // param.write_buffer.write_u16(param.conn.version().into_inner())?;
+            // param.write_buffer.write_u16(certificate.len() as u16)?;
+            // param.conn.update_session(param.write_buffer.slice_at(offset + 5))?;
         }
         let offset = param.write_buffer.offset().end;
         //client key exchange
         param.write_buffer.write_u8(RecordType::HandShake.into_inner())?;
         param.write_buffer.write_u16(param.conn.version().into_inner())?;
         let mut client_key_exchange = ClientKeyExchange::default();
+        println!("1111111");
         let pub_key = param.conn.pub_share_key()?;
         client_key_exchange.set_pub_key(pub_key.as_ref());
         param.write_buffer.write_u16(client_key_exchange.len(kea) as u16)?;
         client_key_exchange.write_to(param.write_buffer, kea)?;
 
         param.conn.update_session(param.write_buffer.slice_at(offset + 5))?;
+        println!("1111112");
         param.conn.make_cipher(false)?;
+        println!("1111113");
         //certificate verify
         if !config.client_cert.is_empty() && !config.client_cert.is_empty() {
             let offset = param.write_buffer.len();
@@ -180,7 +184,7 @@ pub trait StreamHandle {
                 param.conn.update_session(message.encoded.as_ref())?;
                 let config = config.as_mut().and_then(|x| x.client_mut())
                     .ok_or(HandShakeError::MissingClientConfig)?;
-                param.conn.set_by_cert_req(v, config.client_cert.first_mut())?;
+                param.conn.set_by_cert_req(v, config.client_cert.first())?;
             }
             MessageParsed::NewSessionTicket(ticket) => {
                 param.conn.update_session(message.encoded.as_ref())?;

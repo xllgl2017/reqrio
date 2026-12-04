@@ -300,7 +300,10 @@ pub use packet::{H3Payload, H3FrameType, H3Setting, H3Frame};
 pub use reqrio_json as json;
 pub use reqtls::*;
 pub use scq::ScReq;
-pub use stream::{Proxy, ProxyStream, ConnParam, WebSocket, TlsStream, Stream, StreamMessage};
+pub use stream::{
+    Proxy, ProxyStream, ConnParam, WebSocket, TlsStream, Stream, StreamMessage, 
+    ClientAuthentication
+};
 #[cfg(feature = "quic")]
 pub use stream::QUICStream;
 pub use time::{Time, TimeError, Timeout};

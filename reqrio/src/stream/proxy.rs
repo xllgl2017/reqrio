@@ -114,8 +114,8 @@ impl Proxy {
     pub fn socket_addr(&self, peer_addr: SocketAddr) -> HlsResult<SocketAddr> {
         match self {
             Proxy::Null => Ok(peer_addr),
-            Proxy::HttpPlain(url) => Ok(dns::get_dns_sync(url.addr(), false)?.0),
-            Proxy::Socks5(url) => Ok(dns::get_dns_sync(url.addr(), false)?.0),
+            Proxy::HttpPlain(url) => Ok(dns::get_dns_sync(url.addr(), false)?),
+            Proxy::Socks5(url) => Ok(dns::get_dns_sync(url.addr(), false)?)
         }
     }
 
@@ -123,8 +123,8 @@ impl Proxy {
     pub async fn socket_addr_async(&self, peer_addr: SocketAddr) -> HlsResult<SocketAddr> {
         match self {
             Proxy::Null => Ok(peer_addr),
-            Proxy::HttpPlain(url) => Ok(dns::get_dns_async(url.addr(), false).await?.0),
-            Proxy::Socks5(url) => Ok(dns::get_dns_async(url.addr(), false).await?.0),
+            Proxy::HttpPlain(url) => Ok(dns::get_dns_async(url.addr(), false).await?),
+            Proxy::Socks5(url) => Ok(dns::get_dns_async(url.addr(), false).await?),
         }
     }
 }

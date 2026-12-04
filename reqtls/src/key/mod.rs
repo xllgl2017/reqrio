@@ -5,7 +5,6 @@ use std::os::raw::c_int;
 use std::slice;
 pub use block::{KeyType, TlsSession};
 pub(crate) use derived::DerivedKey;
-pub(crate) use block::EchKey;
 use crate::boring::BoringResExt;
 use crate::error::RlsResult;
 use crate::ffi::c_struct_free;

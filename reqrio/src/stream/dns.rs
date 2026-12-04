@@ -1,5 +1,8 @@
+use crate::Time;
+use crate::error::HlsResult;
+use crate::packet::{Additional, DNS, DNSValue, SvcType};
+use reqtls::{ALPN, Addr, Reader, Writer, ech, rand};
 use std::collections::HashMap;
-use reqtls::{rand, Addr, EchConfig, Writer, ALPN, Reader};
 use std::ffi::CStr;
 use std::io;
 use std::io::ErrorKind;
@@ -9,15 +12,12 @@ use std::ptr::null_mut;
 use std::str::FromStr;
 use std::sync::LazyLock;
 use std::time::Duration;
-use crate::error::HlsResult;
-use crate::packet::{Additional, DNS, DNSValue, SvcType};
-use crate::Time;
 
 pub(crate) static SYNC_DNS: LazyLock<std::sync::RwLock<HashMap<String, DNSCache>>> = LazyLock::new(|| std::sync::RwLock::new(HashMap::with_capacity(10)));
 #[cfg(feature = "aync")]
 pub(crate) static ASYNC_DNS: LazyLock<tokio::sync::RwLock<HashMap<String, DNSCache>>> = LazyLock::new(|| tokio::sync::RwLock::new(HashMap::with_capacity(10)));
 
-fn get_https_sync(addr: &Addr) -> HlsResult<(SocketAddr, EchConfig)> {
+fn get_https_sync(addr: &Addr) -> HlsResult<SocketAddr> {
     let socket = std::net::UdpSocket::bind("0.0.0.0:0")?;
     let mut dns = DNSStream::new(socket)?;
     let mut cache = dns.get_https_dns(addr.host())?;
@@ -27,23 +27,23 @@ fn get_https_sync(addr: &Addr) -> HlsResult<(SocketAddr, EchConfig)> {
     }
     let mut writing = SYNC_DNS.write()?;
     let ip_addr = *cache.addrs.first().ok_or(io::Error::from(ErrorKind::AddrNotAvailable))?;
-    let ech = cache.echo.clone().unwrap();
+    // let ech = cache.ech_config.clone();
     writing.insert(addr.host().to_string(), cache);
-    Ok((SocketAddr::new(ip_addr, addr.port()), ech))
+    Ok(SocketAddr::new(ip_addr, addr.port()))
 }
 
-pub fn get_dns_sync(addr: &Addr, ech: bool) -> HlsResult<(SocketAddr, EchConfig)> {
+pub fn get_dns_sync(addr: &Addr, ech: bool) -> HlsResult<SocketAddr> {
     match (IpAddr::from_str(addr.host()), ech) {
         (Ok(_), true) => return Err("ip addr not supported https dns".into()),
-        (Ok(ip_addr), false) => return Ok((SocketAddr::new(ip_addr, addr.port()), EchConfig::default())),
+        (Ok(ip_addr), false) => return Ok(SocketAddr::new(ip_addr, addr.port())),
         _ => {}
     }
     let reading = SYNC_DNS.read()?;
     match (reading.get(addr.host()), ech) {
-        (Some(cache), true) => match cache.echo.is_some() {
+        (Some(cache), true) => match cache.ech_queried {
             true => {
                 let ip_addr = *cache.addrs.first().ok_or(io::Error::from(ErrorKind::AddrNotAvailable))?;
-                Ok((SocketAddr::new(ip_addr, addr.port()), cache.echo.clone().unwrap()))
+                Ok(SocketAddr::new(ip_addr, addr.port()))
             }
             false => {
                 drop(reading);
@@ -56,7 +56,7 @@ pub fn get_dns_sync(addr: &Addr, ech: bool) -> HlsResult<(SocketAddr, EchConfig)
         }
         (Some(cache), false) => {
             let ip_addr = *cache.addrs.first().ok_or(io::Error::from(ErrorKind::AddrNotAvailable))?;
-            Ok((SocketAddr::new(ip_addr, addr.port()), EchConfig::default()))
+            Ok(SocketAddr::new(ip_addr, addr.port()))
         }
         (None, false) => {
             drop(reading);
@@ -65,13 +65,13 @@ pub fn get_dns_sync(addr: &Addr, ech: bool) -> HlsResult<(SocketAddr, EchConfig)
             let ip_addr = *cache.addrs.first().ok_or(io::Error::from(ErrorKind::AddrNotAvailable))?;
             let mut writing = SYNC_DNS.write()?;
             writing.insert(addr.host().to_string(), cache);
-            Ok((SocketAddr::new(ip_addr, addr.port()), EchConfig::default()))
+            Ok(SocketAddr::new(ip_addr, addr.port()))
         }
     }
 }
 
 #[cfg(feature = "aync")]
-async fn get_https_async(addr: &Addr) -> HlsResult<(SocketAddr, EchConfig)> {
+async fn get_https_async(addr: &Addr) -> HlsResult<SocketAddr> {
     let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await?;
     let mut dns = DNSStream::new(socket)?;
     let mut cache = dns.get_https_dns(addr.host()).await?;
@@ -81,24 +81,23 @@ async fn get_https_async(addr: &Addr) -> HlsResult<(SocketAddr, EchConfig)> {
     }
     let mut writing = ASYNC_DNS.write().await;
     let ip_addr = *cache.addrs.first().ok_or(io::Error::from(ErrorKind::AddrNotAvailable))?;
-    let ech = cache.echo.clone().unwrap();
     writing.insert(addr.host().to_string(), cache);
-    Ok((SocketAddr::new(ip_addr, addr.port()), ech))
+    Ok(SocketAddr::new(ip_addr, addr.port()))
 }
 
 #[cfg(feature = "aync")]
-pub async fn get_dns_async(addr: &Addr, ech: bool) -> HlsResult<(SocketAddr, EchConfig)> {
+pub async fn get_dns_async(addr: &Addr, ech: bool) -> HlsResult<SocketAddr> {
     match (IpAddr::from_str(addr.host()), ech) {
         (Ok(_), true) => return Err("ip addr not supported https dns".into()),
-        (Ok(ip_addr), false) => return Ok((SocketAddr::new(ip_addr, addr.port()), EchConfig::default())),
+        (Ok(ip_addr), false) => return Ok(SocketAddr::new(ip_addr, addr.port())),
         _ => {}
     }
     let reading = ASYNC_DNS.read().await;
     match (reading.get(addr.host()), ech) {
-        (Some(cache), true) => match cache.echo.is_some() {
+        (Some(cache), true) => match cache.ech_queried {
             true => {
                 let ip_addr = *cache.addrs.first().ok_or(io::Error::from(ErrorKind::AddrNotAvailable))?;
-                Ok((SocketAddr::new(ip_addr, addr.port()), cache.echo.clone().unwrap()))
+                Ok(SocketAddr::new(ip_addr, addr.port()))
             }
             false => {
                 drop(reading);
@@ -111,7 +110,7 @@ pub async fn get_dns_async(addr: &Addr, ech: bool) -> HlsResult<(SocketAddr, Ech
         }
         (Some(cache), false) => {
             let ip_addr = *cache.addrs.first().ok_or(io::Error::from(ErrorKind::AddrNotAvailable))?;
-            Ok((SocketAddr::new(ip_addr, addr.port()), EchConfig::default()))
+            Ok(SocketAddr::new(ip_addr, addr.port()))
         }
         (None, false) => {
             drop(reading);
@@ -120,7 +119,7 @@ pub async fn get_dns_async(addr: &Addr, ech: bool) -> HlsResult<(SocketAddr, Ech
             let ip_addr = *cache.addrs.first().ok_or(io::Error::from(ErrorKind::AddrNotAvailable))?;
             let mut writing = ASYNC_DNS.write().await;
             writing.insert(addr.host().to_string(), cache);
-            Ok((SocketAddr::new(ip_addr, addr.port()), EchConfig::default()))
+            Ok(SocketAddr::new(ip_addr, addr.port()))
         }
     }
 }
@@ -130,7 +129,9 @@ pub async fn get_dns_async(addr: &Addr, ech: bool) -> HlsResult<(SocketAddr, Ech
 pub struct DNSCache {
     addrs: Vec<IpAddr>,
     alpn: Vec<ALPN>,
-    echo: Option<EchConfig>,
+    ech_queried: bool,
+    // ech_config: Option<ECHConfig>,
+
     time: u64,
 }
 #[allow(unused)]
@@ -139,7 +140,8 @@ impl DNSCache {
         DNSCache {
             addrs,
             alpn: vec![],
-            echo: None,
+            ech_queried: false,
+            // ech_config: None,
             time: 0,
         }
     }
@@ -237,12 +239,11 @@ impl<S> DNSStream<S> {
         None
     }
 
-    fn explain_packet(&self, len: usize) -> io::Result<DNSCache> {
+    fn explain_packet(&self, len: usize, host: &str) -> io::Result<DNSCache> {
         let dns = DNS::from_bytes(&self.read_buf[..len])?;
         let answers = dns.into_answers();
         println!("{:#?}", answers);
         let mut cache = DNSCache::new_addrs(Vec::with_capacity(5));
-        cache.echo = Some(EchConfig::default());
         cache.time = Time::now_secs();
         for answer in answers {
             match answer.into_data() {
@@ -271,8 +272,12 @@ impl<S> DNSStream<S> {
                             }
                         }
                         SvcType::ECHO => {
-                            reader.read_u16()?;
-                            cache.echo = Some(EchConfig::from_reader(&mut reader)?);
+                            ech::add(param.value().as_slice(), host, Time::now_secs()).map_err(io::Error::other)?;
+                            // reader.read_u16()?; //len
+                            // reader.read_u16()?; //ver
+                            // reader.read_u16()?;//len
+                            // reader.add_len(6);
+                            // cache.ech_config = Some(ECHConfig::from_reader(&mut reader)?);
                         }
                         _ => {}
                     }
@@ -308,10 +313,10 @@ impl DNSStream<std::net::UdpSocket> {
         let mut dns = DNS::new_query_https(domain);
         dns.add_additional(add);
         dns.write_to(&mut self.write_buf)?;
-        self.socket.set_read_timeout(Some(Duration::from_millis(50)))?;
+        self.socket.set_read_timeout(Some(Duration::from_millis(100)))?;
         self.socket.send_to(self.write_buf.filled(), self.dns_addr)?;
         let len = self.read()?;
-        self.explain_packet(len)
+        self.explain_packet(len, domain)
     }
 }
 
@@ -338,26 +343,28 @@ impl DNSStream<tokio::net::UdpSocket> {
         dns.write_to(&mut self.write_buf)?;
         self.socket.send_to(self.write_buf.filled(), self.dns_addr).await?;
         let len = self.read().await?;
-        self.explain_packet(len)
+        self.explain_packet(len, domain)
     }
 }
 
 
 #[cfg(test)]
 mod test {
-    use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+    use super::{DNSStream, get_dns_sync};
     use reqtls::Addr;
-    use super::{get_dns_sync, DNSStream};
+    use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 
     #[test]
     fn test_https_dns() {
         let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
         let mut stream = DNSStream::new(socket).unwrap();
-        let dns = stream.get_https_dns("crypto.cloudflare.com").unwrap();
+        let dns = stream.get_https_dns("crypto.cloudflare.com");
+        assert!(dns.is_ok());
         // println!("{:#?}", dns);
         // let dns = stream.get_dns_a("m.so.com").unwrap();
         // println!("{:#?}", dns);
-        let dns = stream.get_https_dns("cn.bing.com").unwrap();
+        let dns = stream.get_https_dns("cn.bing.com");
+        assert!(dns.is_ok());
         // println!("{:#?}", dns);
         // let dns = stream.get_dns_a("www.baidu.com").unwrap();
         // println!("{:#?}", dns);
@@ -369,7 +376,7 @@ mod test {
     #[test]
     fn test_dns_sync() {
         let addr = Addr::new_addr("192.168.1.15", 443);
-        let (addr, _) = get_dns_sync(&addr, false).unwrap();
+        let addr = get_dns_sync(&addr, false).unwrap();
         assert_eq!(addr, SocketAddr::new(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 15)), 443));
 
         let addr = Addr::new_addr("cn.bing.com", 443);
@@ -380,8 +387,6 @@ mod test {
         assert!(res.is_ok());
 
         let addr = Addr::new_addr("crypto.cloudflare.com", 443);
-        let (_, ech) = get_dns_sync(&addr, true).unwrap();
-        println!("{:#?}", ech);
-        assert_ne!(ech.ver(), 0)
+        let _ = get_dns_sync(&addr, true).unwrap();
     }
 }

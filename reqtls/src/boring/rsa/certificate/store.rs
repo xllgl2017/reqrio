@@ -34,7 +34,7 @@ impl CertStore {
     }
 
     pub fn add_cert(&self, cert: &Certificate) -> RlsResult<()> {
-        unsafe { X509_STORE_add_cert(self.store_ptr.as_mut_ptr(), cert.x509().as_mut_ptr()) }.ok(RlsError::X509StoreAddError)?;
+        unsafe { X509_STORE_add_cert(self.store_ptr.as_mut_ptr(), cert.x509) }.ok(RlsError::X509StoreAddError)?;
         Ok(())
     }
 
@@ -56,7 +56,7 @@ impl CertStore {
             self.add_cert(ext_ca)?;
         }
         for cert in &certs[1..] {
-            let len = unsafe { sk_push(stack.as_mut_ptr(), cert.x509().as_mut_ptr() as _) };
+            let len = unsafe { sk_push(stack.as_mut_ptr(), cert.x509 as _) };
             if len == 0 { return Err(RlsError::SkPushError); }
         }
         let ctx = CPointer::new_checked(unsafe { X509_STORE_CTX_new() }, RlsError::X509StoreCtxNewError)?;
@@ -64,7 +64,7 @@ impl CertStore {
             X509_STORE_CTX_init(
                 ctx.as_mut_ptr(),
                 self.store_ptr.as_mut_ptr(),
-                certs[0].x509().as_mut_ptr(),
+                certs[0].x509,
                 stack.as_mut_ptr() as _,
             )
         }.ok(RlsError::X509StoreCtxInitError)?;
@@ -72,10 +72,9 @@ impl CertStore {
         if ret != 1 {
             let err = unsafe { X509_STORE_CTX_get_error(ctx.as_ptr()) };
             if err == X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT || err == X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY {
-                let aia = certs.last().ok_or("cert empty")?.get_aia().or(Err(RlsError::IssuerUnknown))?;
-                if aia.is_empty() { return Err(RlsError::IssuerUnknown); }
-                for uri in aia {
-                    let cert = download_cert(uri)?;
+                let mut aia = certs.last().ok_or("cert empty")?.aia()?;
+                while let Some(url) = aia.next() {
+                    let cert = download_cert(url)?;
                     certs.push(cert);
                 }
                 return self.verify_cert(certs, ext_cas, sni);
@@ -85,7 +84,7 @@ impl CertStore {
             error!("[Verify] Verify failed: {}",unsafe{CStr::from_ptr(msg_prt).to_str()?});
             return Err(RlsError::from(unsafe { CStr::from_ptr(msg_prt) }.to_bytes()));
         };
-        certs[0].verify_sni(sni)
+        Ok(certs[0].verify_sni(sni)?)
     }
 }
 
@@ -114,5 +113,5 @@ pub fn download_cert(url: impl AsRef<str>) -> RlsResult<Certificate> {
             }
         } else if res.len() >= context_len { break; }
     }
-    Certificate::from_der(&res)
+    Ok(Certificate::from_der(&res)?)
 }

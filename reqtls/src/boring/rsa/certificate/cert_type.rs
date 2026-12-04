@@ -6,6 +6,8 @@ pub struct CertType(c_int);
 impl CertType {
     pub const RSA: CertType = CertType(1);
     pub const ECDSA: CertType = CertType(64);
+    pub const DSA: CertType = CertType(116);
+    pub const EC: CertType = CertType(408);
     // Unknown
     pub const ED25519: CertType = CertType(0);
 

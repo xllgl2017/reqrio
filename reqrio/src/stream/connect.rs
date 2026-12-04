@@ -77,7 +77,7 @@ impl<'a, S> TlsConnecting<'a, S> {
         let tls_stream = self.state.deref_mut();
         let mut certificates = Certificates::default();
         for certificate in config.server_cert.iter_mut() {
-            certificates.add_certificate(certificate.as_der()?.as_slice());
+            certificates.add_certificate(certificate.as_der()?);
         }
         match tls_stream.conn.version() {
             Version::TLS_1_2 | Version::TLCP => {

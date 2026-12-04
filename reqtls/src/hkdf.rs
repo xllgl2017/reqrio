@@ -17,7 +17,7 @@ impl<'a> Hkdf<'a> {
 
     pub fn new_extracting(salt: &[u8], hash: HashType) -> Result<Hmac, HashError> {
         let salt = match salt.is_empty() {
-            true => &crate::ZERO,
+            true => &crate::ZERO[..hash.hash_size()],
             false => salt
         };
         Hmac::new(salt, hash)
@@ -131,7 +131,7 @@ mod tests {
         assert_eq!(hex::encode(key.send_hp_key(KeyType::Initial, false)), "9f50449e04a0e810283a1e9933adedd2");
 
         let sample = hex::decode("d1b1c98dd7689fb8ec11d242b123dc9b").unwrap();
-        let cipher = Cipher::aes_128_ecb().with_secret_key(key.send_hp_key(KeyType::Initial, false), None);
+        let mut cipher = Cipher::aes_128_ecb().with_secret_key(key.send_hp_key(KeyType::Initial, false), None);
         let mask = cipher.encrypt(sample).unwrap()[..5].to_owned();
         assert_eq!(hex::encode(&mask), "437b9aec36");
 

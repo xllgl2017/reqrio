@@ -1,6 +1,9 @@
 use reqrio::*;
 use std::sync::LazyLock;
-use std::{env, fs};
+use std::{env, fs, slice};
+use std::alloc::{AllocError, Allocator, Layout};
+use std::os::raw::c_void;
+use std::ptr::NonNull;
 
 #[allow(unused)]
 static TOKEN: LazyLock<String> = LazyLock::new(|| fs::read_to_string("TOKEN").unwrap_or(env::var("REQRIO_TOKEN").unwrap_or("".to_string())));
@@ -120,12 +123,7 @@ fn main() {
     // println!("{:#?}", session);
     // req.set_tls_session(session);
     // req.re_conn(None).unwrap();
-    let p3 = json::object! {
-        "cn": "中文",
-        "sp": "a b&c=d",
-        "empty": ""
-    };
-    let res1 = req.get("https://httpbin.reqrio.com/get".params(p3), None).unwrap();
+    let res1 = req.get("https://signin.aws.amazon.com/signup?request_type=register", None).unwrap();
     assert_eq!(res1.status(), HttpStatus::OK);
     // let j = res1.json().unwrap();ip.dst == 192.168.34.19
     // assert!(j["slideshow"].is_object());

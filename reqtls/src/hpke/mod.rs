@@ -1,9 +1,8 @@
 mod suite;
 
+use crate::Hkdf;
 use crate::boring::{BoringResExt, HashError};
 use crate::error::RlsResult;
-use crate::key::EchKey;
-use crate::Hkdf;
 use std::os::raw::c_int;
 pub use suite::HpkeSuite;
 
@@ -12,9 +11,53 @@ unsafe extern "C" {
     fn X25519(shared_key: *mut u8, pri_key: *const u8, peer_pub: *const u8) -> c_int;
 }
 
+#[cfg_attr(debug_assertions, derive(Debug))]
+pub(crate) struct EchKey {
+    key: [u8; 32],
+    key_size: usize,
+    iv: [u8; 16],
+    iv_size: usize,
+    exp: [u8; 32],
+    exp_size: usize,
+}
 
+impl EchKey {
+    pub fn new(suite: &HpkeSuite) -> EchKey {
+        EchKey {
+            key: [0; 32],
+            key_size: suite.key_size,
+            iv: [0; 16],
+            iv_size: suite.iv_size,
+            exp: [0; 32],
+            exp_size: suite.exp_size,
+        }
+    }
 
-#[allow(unused)]
+    pub fn key_mut(&mut self) -> &mut [u8] {
+        &mut self.key[..self.key_size]
+    }
+
+    pub fn iv_mut(&mut self) -> &mut [u8] {
+        &mut self.iv[..self.iv_size]
+    }
+
+    pub fn exp_mut(&mut self) -> &mut [u8] {
+        &mut self.exp[..self.exp_size]
+    }
+
+    pub fn key(&self) -> &[u8] {
+        &self.key[..self.key_size]
+    }
+
+    pub fn iv(&self) -> &[u8] {
+        &self.iv[..self.iv_size]
+    }
+
+    pub fn exp(&self) -> &[u8] {
+        &self.exp[..self.exp_size]
+    }
+}
+
 #[repr(u8)]
 #[derive(Copy, Clone, PartialEq)]
 pub enum HpkeMode {
@@ -23,12 +66,11 @@ pub enum HpkeMode {
     Auth = 2,
     AuthPsk = 3,
 }
-#[allow(unused)]
+
 pub struct Hpke {
     mode: HpkeMode,
     suite: &'static HpkeSuite,
 }
-#[allow(unused)]
 impl Hpke {
     pub const fn new(mode: HpkeMode, suite: &'static HpkeSuite) -> Hpke {
         Hpke { mode, suite }
@@ -151,7 +193,7 @@ impl Hpke {
 
     /// [rfc9180](https://datatracker.ietf.org/doc/html/rfc9180#name-dh-based-kem-dhkem): KeySchedule
     fn key_schedule(&self, shared_secret: &[u8], info: &[u8], psk: &[u8], psk_id: &[u8]) -> RlsResult<EchKey> {
-        self.verify_psk_input(psk_id, psk_id)?;
+        self.verify_psk_input(psk, psk_id)?;
         let psk_id_hash = self.build_prk(&[], "psk_id_hash", psk_id)?;
         let info_psk_hash = self.build_prk(&[], "info_hash", info)?;
         let prk = self.build_prk(shared_secret, "secret", psk)?;

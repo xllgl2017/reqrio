@@ -290,18 +290,17 @@ mod ext;
 #[cfg(feature = "quic")]
 pub mod quic;
 mod gm_sm;
-mod hpke;
 
 pub use alpn::ALPN;
 pub use boring::{
     base64, certificate::CertStore, certificate::CertType, certificate::Certificate, cipher, hash,
     hmac, AeadCtx, AeadDir, AlgoSigner, Cipher, CipherType, Padding, RsaCipher,
-    RsaKey, RsaPadding, SignatureAlgorithm, Aead,
+    RsaKey, RsaPadding, SignatureAlgorithm, Aead, certificate::KeyUsage,
 };
 #[cfg(feature = "cert_signer")]
 pub use boring::{
     certificate::BasicConstraint, certificate::CertExtend, certificate::CertSigner, certificate::DnType,
-    certificate::KeyIdentifier, certificate::KeyUsage, certificate::SubjectAltName,
+    certificate::KeyIdentifier, certificate::SubjectAltName,
 };
 pub use buffer::{u24, Buf, BufferError, Reader, Writer};
 pub use config::{ClientConfig, Config, ServerConfig};
@@ -309,8 +308,8 @@ pub use connection::Connection;
 pub use error::{HandShakeError, RlsError};
 pub use ext::{StreamHandle, StreamParam};
 pub use extend::{
-    CompressCertificate, CompressionMethod, EcPointFormat, EncryptClientHello, Extension, EchConfig,
-    ExtensionType, KeyEntry, PskMode, ServerName, StatusRequest,
+    CompressCertificate, CompressionMethod, EcPointFormat, Extension, ECHConfig,
+    ExtensionType, KeyEntry, PskMode, ServerName, StatusRequest, ech,
 };
 pub use finger::{TlsFinger, RecordParam, Finger};
 pub use gm_sm::*;
