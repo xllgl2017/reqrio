@@ -219,6 +219,8 @@ impl AeadCtx {
         Ok(output_len)
     }
 
+    pub fn iv(&self) -> &Iv { &self.iv }
+
     pub fn is_null(&self) -> bool {
         self.ctx.is_null() && self.rsv == [0; 32]
     }

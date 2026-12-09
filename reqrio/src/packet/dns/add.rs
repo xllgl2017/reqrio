@@ -83,7 +83,6 @@ pub struct Additional<'a> {
     typ: DnsType,
     class: DNSClass,
     live_sec: u32,
-    data_len: u16,
     data: DNSValue<'a>,
 }
 
@@ -94,24 +93,22 @@ impl<'b, 'a: 'b> Additional<'a> {
             typ: DnsType::OPT,
             class: DNSClass(4096),
             live_sec: 0,
-            data_len: 0,
             data: DNSValue::OPT(AddOption::Cookie(cookie)),
         }
     }
 
     pub fn from_reader(reader: &'b mut Reader<'a>) -> Result<Additional<'a>, BufferError> {
         let name = Domain::from_reader(reader)?;
-        let typ =DnsType::new(reader.read_u16()?);
-        let class=DNSClass::new(reader.read_u16()?);
+        let typ = DnsType::new(reader.read_u16()?);
+        let class = DNSClass::new(reader.read_u16()?);
         let live_sec = reader.read_u32()?;
-        let data_len = reader.read_u16()?;
-        let data = DNSValue::from_reader(&typ, reader, data_len as usize)?;
+        let data_len = reader.read_u16()? as usize;
+        let data = DNSValue::from_reader(&typ, reader, data_len)?;
         Ok(Additional {
             name,
-            typ: typ,
+            typ,
             class,
             live_sec,
-            data_len,
             data,
         })
     }

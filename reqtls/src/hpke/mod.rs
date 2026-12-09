@@ -200,6 +200,7 @@ impl Hpke {
         let mut secret_hkdf = Hkdf::from_prk(prk, self.suite.hash);
         let mut key = EchKey::new(self.suite);
         self.derive_expand(&mut secret_hkdf, "key", key.key_mut(), &psk_id_hash, &info_psk_hash)?;
+        println!("psk_id_hash={:?}", key.key());
         self.derive_expand(&mut secret_hkdf, "base_nonce", key.iv_mut(), &psk_id_hash, &info_psk_hash)?;
         self.derive_expand(&mut secret_hkdf, "exp", key.exp_mut(), &psk_id_hash, &info_psk_hash)?;
         Ok(key)
@@ -209,6 +210,7 @@ impl Hpke {
 
 #[cfg(test)]
 mod test {
+    use crate::{Aead, AeadCtx, AeadDir};
     use super::{Hpke, HpkeMode, HpkeSuite, X25519};
     use crate::boring::BoringResExt;
 
@@ -248,6 +250,14 @@ mod test {
         assert_eq!(key.key(), hex::decode("4531685d41d65f03dc48f6b8302c05b0").unwrap());
         assert_eq!(key.iv(), hex::decode("56d890e5accaaf011cff4b7d").unwrap());
         assert_eq!(key.exp(), hex::decode("45ff1c2e220db587171952c0592d5f5ebe103f1561a2614e38f2ffd47e99e3f8").unwrap());
+
+        let mut ctx = AeadCtx::new(Aead::AES_128_GCM, AeadDir::Seal);
+        ctx.init_aead(Aead::AES_128_GCM, AeadDir::Seal, key.key(), key.iv()).unwrap();
+        let nonce = ctx.iv.as_array(0, None).to_vec();
+        println!("{:?}", nonce);
+        let aad = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        let res = ctx.seal_bytes(nonce.as_slice(), &aad, b"test hpke").unwrap();
+        println!("{:?}", res);
     }
 
 

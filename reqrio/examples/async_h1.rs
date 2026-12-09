@@ -1,5 +1,7 @@
 use reqrio::*;
 use std::fs;
+use std::fs::File;
+use std::io::Write;
 
 #[cfg(feature = "log")]
 const LOGER: Logger = Logger {
@@ -27,8 +29,8 @@ async fn main() {
     timeout.set_handle_times(1);
 
     let headers = json::object! {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
-        "Accept": "*/*",
+        "User - Agent": "Mozilla / 5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
+        "Accept": " */*",
         "Sec-Fetch-Site": "none",
         "Sec-Fetch-Mode": "navigate",
         "Sec-Fetch-Dest": "document",
@@ -91,12 +93,11 @@ async fn main() {
     // let res2 = req.recv(sid2).await.unwrap();
     // println!("{}", res2.raw_string());
     // println!("{}", Time::now().as_mills() - t.as_mills())
-
     // let res1 = req.get("https://docs.rs", None).await.unwrap();
-    let res1 = req.get("https://www.bing.com", None).await.unwrap();
+    // let res1 = req.get("https://www.bing.com", None).await.unwrap();
     // let res1 = req.get("https://202.89.233.101".sni("cn.bing.com"), None).await.unwrap();
     // let res1=req.get("https://m.so.com",None).await.unwrap();
-    println!("{}", res1);
+    // println!("{}", res1);
 
 
     // req.set_auto_redirect(false);
