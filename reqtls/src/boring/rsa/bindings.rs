@@ -87,34 +87,6 @@ pub struct X509 {
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 #[allow(non_camel_case_types)]
-pub(crate) struct OPENSSL_STACK {
-    _unused: [u8; 0],
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub struct X509_STORE {
-    _unused: [u8; 0],
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) struct X509_STORE_CTX {
-    _unused: [u8; 0],
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-#[allow(non_camel_case_types)]
-pub(crate) struct stack_st_X509 {
-    _unused: [u8; 0],
-}
-
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-#[allow(non_camel_case_types)]
 pub(crate) struct ASN1_INTEGER {
     pub(crate) length: c_int,
     pub(crate) type_: c_int,
@@ -218,26 +190,6 @@ unsafe extern "C" {
 
     pub(crate) fn X509_set_version(x509: *mut X509, version: c_long) -> c_int;
 
-    pub(crate) fn sk_new_null() -> *mut OPENSSL_STACK;
-
-    pub(crate) fn sk_push(sk: *mut OPENSSL_STACK, p: *mut c_void) -> usize;
-
-    pub(crate) fn sk_free(sk: *mut OPENSSL_STACK);
-
-    pub(crate) fn X509_STORE_new() -> *mut X509_STORE;
-
-    pub(crate) fn X509_STORE_add_cert(ctx: *mut X509_STORE, x: *mut X509) -> c_int;
-
-    pub(crate) fn X509_STORE_free(v: *mut X509_STORE);
-
-    pub(crate) fn X509_STORE_CTX_new() -> *mut X509_STORE_CTX;
-
-    pub(crate) fn X509_STORE_CTX_free(ctx: *mut X509_STORE_CTX);
-
-    pub(crate) fn X509_verify_cert(ctx: *mut X509_STORE_CTX) -> c_int;
-
-    pub(crate) fn X509_STORE_CTX_get_error(ctx: *const X509_STORE_CTX) -> c_int;
-
     pub(crate) fn X509_verify_cert_error_string(err: c_long) -> *const c_char;
 
     pub(crate) fn ASN1_INTEGER_new() -> *mut ASN1_INTEGER;
@@ -335,13 +287,6 @@ unsafe extern "C" {
         chklen: usize,
         flags: c_uint,
         peername: *mut *mut c_char,
-    ) -> c_int;
-
-    pub(crate) fn X509_STORE_CTX_init(
-        ctx: *mut X509_STORE_CTX,
-        store: *mut X509_STORE,
-        x509: *mut X509,
-        chain: *mut stack_st_X509,
     ) -> c_int;
 
     pub(crate) fn X509_NAME_add_entry_by_txt(

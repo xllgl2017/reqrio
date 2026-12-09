@@ -102,14 +102,6 @@ impl ReplyCode {
             _ => "Reserved"
         }
     }
-
-    pub const fn inner(&self) -> u8 {
-        self.0
-    }
-
-    pub const fn into_inner(self) -> u8 {
-        self.0
-    }
 }
 
 #[cfg(debug_assertions)]
@@ -180,8 +172,6 @@ impl DNSClass {
             _ => "Reserved"
         }
     }
-
-    pub const fn inner(&self) -> u16 { self.0 }
 
     pub const fn into_inner(self) -> u16 { self.0 }
 }
@@ -311,10 +301,6 @@ impl<'a> DNS<'a> {
             add.write_to(writer)?;
         }
         Ok(())
-    }
-
-    pub fn answers(&self) -> &Vec<DNSAnswer<'a>> {
-        &self.answers
     }
 
     pub fn into_answers(self) -> Vec<DNSAnswer<'a>> {
