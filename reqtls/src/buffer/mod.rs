@@ -564,6 +564,7 @@ impl BufPtr {
     }
 }
 
+#[cfg(debug_assertions)]
 impl Debug for BufPtr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self.as_slice())

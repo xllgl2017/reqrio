@@ -1,3 +1,4 @@
+#[cfg(debug_assertions)]
 use std::fmt::{Debug, Formatter};
 use std::os::raw::c_int;
 
@@ -24,6 +25,7 @@ impl CertType {
     }
 }
 
+#[cfg(debug_assertions)]
 impl Debug for CertType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}(0x{})", self.spec(), self.0)
