@@ -9,7 +9,6 @@ use crate::boring::BoringResExt;
 use crate::boring::bindings::*;
 use crate::error::RlsResult;
 use crate::ffi::CPointer;
-use crate::RlsError;
 use bindings::*;
 use std::ptr::null_mut;
 pub use key::RsaKey;

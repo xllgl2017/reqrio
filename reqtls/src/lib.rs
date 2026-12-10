@@ -309,12 +309,12 @@ pub use extend::{
     CompressCertificate, CompressionMethod, EcPointFormat, Extension, ECHConfig,
     ExtensionType, KeyEntry, PskMode, ServerName, StatusRequest, ech,
 };
-pub use finger::{TlsFinger, RecordParam, Finger};
+pub use finger::{TlsFinger, RecordParam, Finger, EchKeyLogExport};
 pub use gm_sm::*;
 pub use hash::{HashType, Hasher, Hmac};
 pub use hex;
 pub use hkdf::Hkdf;
-pub use key::{KeyType, TlsSession};
+pub use key::{KeyType, TlsSession, ssl_key_log_export};
 #[cfg(feature = "log")]
 pub use log::*;
 pub use message::{Alert, CertificateRequest, CertificateVerify, Certificates, ClientHello, ClientKeyExchange,

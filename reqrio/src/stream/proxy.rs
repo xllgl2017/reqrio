@@ -119,7 +119,7 @@ impl Proxy {
         }
     }
 
-    #[cfg(feature = "aync")]
+    #[cfg(feature = "async")]
     pub async fn socket_addr_async(&self, peer_addr: SocketAddr) -> HlsResult<SocketAddr> {
         match self {
             Proxy::Null => Ok(peer_addr),

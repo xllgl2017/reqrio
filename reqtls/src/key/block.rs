@@ -57,7 +57,7 @@ impl TlsSession {
 }
 
 #[cfg_attr(debug_assertions, derive(Debug))]
-pub(crate) struct Tls12Key {
+pub struct Tls12Key {
     client_key: [u8; 80],
     server_key: [u8; 80],
     key_size: usize,
@@ -84,7 +84,7 @@ impl Tls12Key {
 }
 
 #[cfg_attr(debug_assertions, derive(Debug))]
-pub(crate) struct Tls13Key {
+pub struct Tls13Key {
     client_key: [u8; 32],
     server_key: [u8; 32],
     key_size: usize,
@@ -107,7 +107,7 @@ impl Tls13Key {
 }
 
 #[cfg_attr(debug_assertions, derive(Debug))]
-pub(crate) struct QUICKey {
+pub struct QUICKey {
     client_key: [u8; 32],
     server_key: [u8; 32],
     key_size: usize,
@@ -143,7 +143,7 @@ impl QUICKey {
 
 
 #[allow(clippy::upper_case_acronyms)]
-pub(crate) enum KeyBlock {
+pub enum KeyBlock {
     Uninitialed,
     Tls12(Tls12Key),
     Tls13(Tls13Key),

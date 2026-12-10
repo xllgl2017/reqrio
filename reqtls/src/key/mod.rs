@@ -4,11 +4,11 @@ mod derived;
 use std::os::raw::c_int;
 use std::slice;
 pub use block::{KeyType, TlsSession};
-pub(crate) use derived::DerivedKey;
+use crate::NamedCurve;
 use crate::boring::BoringResExt;
 use crate::error::RlsResult;
 use crate::ffi::c_struct_free;
-use crate::NamedCurve;
+pub use derived::{DerivedKey, ssl_key_log_export};
 
 #[repr(C)]
 pub struct TrafficSecret {

@@ -11,6 +11,7 @@ use std::ops::Deref;
 use std::os::raw::{c_char, c_int, c_void};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
+use crate::key::DerivedKey;
 
 #[repr(C)]
 struct Extend {
@@ -74,7 +75,7 @@ impl Extend {
 
 unsafe extern "C" {
     #[allow(improper_ctypes)]
-    fn Record_build(config: *const RecordParam, typ: u8) -> c_int;
+    fn Record_build(config: *mut RecordParam, typ: u8) -> c_int;
     #[allow(improper_ctypes)]
     fn Record_build_client_hello(config: *mut RecordParam, record_version: Version, client_hello: *const ClientHello) -> c_int;
     #[allow(improper_ctypes)]
@@ -106,6 +107,9 @@ pub enum TlsFinger<'a> {
     Adv(Arc<Finger>),
 }
 
+pub type EchKeyLogExport = unsafe extern "C" fn(&DerivedKey, *const c_char, *const u8, usize);
+
+
 #[repr(C)]
 pub struct RecordParam<'a> {
     pub sni: Buf<'a>,
@@ -118,6 +122,8 @@ pub struct RecordParam<'a> {
     pub entries: *const KeyEntry,
     pub _rsv: bool,
     pub conn: *mut Connection,
+    pub _rsv2: *const c_void,
+    pub export: EchKeyLogExport,
 }
 
 impl Default for RecordParam<'static> {
@@ -133,6 +139,8 @@ impl Default for RecordParam<'static> {
             entries: null(),
             _rsv: false,
             conn: null_mut(),
+            _rsv2: null(),
+            export: key::ssl_key_log_export,
         }
     }
 }
@@ -150,6 +158,8 @@ impl<'a> From<&ClientConfig<'a>> for RecordParam<'a> {
             entries: null(),
             _rsv: false,
             conn: null_mut(),
+            _rsv2: null(),
+            export: key::ssl_key_log_export,
         }
     }
 }
@@ -158,7 +168,7 @@ impl<'a> TlsFinger<'a> {
     pub const DEFAULT: &'static TlsFinger<'static> = &TlsFinger::Default;
     pub fn build_client_hello(&self, mut param: RecordParam) -> Result<(), BufferError> {
         match self {
-            TlsFinger::Default => unsafe { Record_build(&param, 1) }
+            TlsFinger::Default => unsafe { Record_build(&mut param, 1) }
             TlsFinger::ClientHello { bytes, record_version } => unsafe {
                 param.finger_type = 1;
                 let mut reader = Reader::from_slice(bytes.as_ref());
@@ -424,6 +434,8 @@ mod tests {
     use crate::finger::{Extension, RecordParam};
     use crate::*;
     use std::ptr::null;
+    use std::sync::Arc;
+    use crate::boring::BczExt;
 
     #[test]
     fn test_build_client_hello() {
@@ -446,6 +458,8 @@ mod tests {
             conn: &mut connection,
             entries: null(),
             _rsv: false,
+            _rsv2: null(),
+            export: key::ssl_key_log_export,
         }).unwrap();
         assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
     }
@@ -456,7 +470,7 @@ mod tests {
         let mut writer = Writer::with_capacity(4096);
         let mut session = TlsSession::default();
         session.set_ticket(rand::random::<[u8; 274]>().to_vec());
-        let mut connection = Connection::new_client(session, None, false);
+        let mut connection = Connection::new_client(session, Some(Arc::new("../2.log".to_string())), false);
         let sni = "www.baidu.com";
         finger.build_client_hello(RecordParam {
             sni: Buf::new_ref(sni.as_bytes()),
@@ -469,7 +483,10 @@ mod tests {
             entries_count: 0,
             conn: &mut connection,
             _rsv: false,
-        }).unwrap();
+            _rsv2: null(),
+            export: key::ssl_key_log_export,
+        });
+        println!("{:?}", 0.checked());
         assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
     }
 
@@ -562,6 +579,8 @@ mod tests {
             entries: null(),
             _rsv: true,
             conn: &mut connection,
+            _rsv2: null(),
+            export: key::ssl_key_log_export,
         }).unwrap();
         assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
     }

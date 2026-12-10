@@ -14,7 +14,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 pub(crate) static SYNC_DNS: LazyLock<std::sync::RwLock<HashMap<String, DNSCache>>> = LazyLock::new(|| std::sync::RwLock::new(HashMap::with_capacity(10)));
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 pub(crate) static ASYNC_DNS: LazyLock<tokio::sync::RwLock<HashMap<String, DNSCache>>> = LazyLock::new(|| tokio::sync::RwLock::new(HashMap::with_capacity(10)));
 
 fn get_https_sync(addr: &Addr) -> HlsResult<SocketAddr> {
@@ -70,7 +70,7 @@ pub fn get_dns_sync(addr: &Addr, ech: bool) -> HlsResult<SocketAddr> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 async fn get_https_async(addr: &Addr) -> HlsResult<SocketAddr> {
     let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await?;
     let mut dns = DNSStream::new(socket)?;
@@ -85,7 +85,7 @@ async fn get_https_async(addr: &Addr) -> HlsResult<SocketAddr> {
     Ok(SocketAddr::new(ip_addr, addr.port()))
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 pub async fn get_dns_async(addr: &Addr, ech: bool) -> HlsResult<SocketAddr> {
     match (IpAddr::from_str(addr.host()), ech) {
         (Ok(_), true) => return Err("ip addr not supported https dns".into()),
@@ -320,7 +320,7 @@ impl DNSStream<std::net::UdpSocket> {
     }
 }
 
-#[cfg(feature = "aync")]
+#[cfg(feature = "async")]
 impl DNSStream<tokio::net::UdpSocket> {
     async fn read(&mut self) -> io::Result<usize> {
         for _ in 0..3 {
