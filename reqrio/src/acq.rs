@@ -19,6 +19,7 @@ pub struct AcReq {
     verify: bool,
     auto_redirect: bool,
     redirect_times: i32,
+    ech: bool,
     client_auth: Arc<CertAuth>,
     alpn: ALPN,
     key_log: Option<Arc<String>>,
@@ -41,6 +42,7 @@ impl Default for AcReq {
             verify: true,
             auto_redirect: true,
             redirect_times: i32::MAX,
+            ech: false,
             client_auth: Arc::new(CertAuth::default()),
             alpn: ALPN::HTTP20,
             key_log: None,
@@ -338,6 +340,10 @@ impl ReqExt for AcReq {
 
     fn set_key_log(&mut self, path: impl Into<String>) {
         self.key_log = Some(Arc::new(path.into()));
+    }
+
+    fn set_ech(&mut self, ech: bool) {
+        self.ech = ech;
     }
 
     fn set_alpn(&mut self, alpn: ALPN) {

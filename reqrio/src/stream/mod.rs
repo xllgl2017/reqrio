@@ -81,8 +81,8 @@ impl CertAuth {
         Ok(CertAuth::new(vec![], cert, key))
     }
 
-    pub fn from_der(ca:impl AsRef<[u8]>,der: impl AsRef<[u8]>, key: Vec<u8>) -> HlsResult<CertAuth> {
-        let ca=Certificate::from_der(ca)?;
+    pub fn from_der(ca: impl AsRef<[u8]>, der: impl AsRef<[u8]>, key: Vec<u8>) -> HlsResult<CertAuth> {
+        let ca = Certificate::from_der(ca)?;
         let cert = Certificate::from_der(der)?;
         Ok(CertAuth::new(vec![ca], vec![cert], key))
     }
@@ -233,7 +233,7 @@ impl HTTPStream {
                 let _ = self.stream_mut().and_then(|stream| stream.shutdown().wait());
                 let peer_addr = dns::get_dns_sync(param.url.addr(), param.ech)?;
                 let addr = param.proxy.socket_addr(peer_addr)?;
-                let stream = std::net::TcpStream::connect_timeout(&addr, param.timeout.connect())?;
+                let stream = std::net::TcpStream::connect_timeout(&addr, param.timeout.connect()).unwrap();
                 stream.set_read_timeout(Some(param.timeout.read()))?;
                 stream.set_write_timeout(Some(param.timeout.write()))?;
                 let (alpn, stream) = Stream::connect(config, param, finger, stream).wait()?;

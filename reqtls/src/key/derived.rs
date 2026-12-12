@@ -11,21 +11,24 @@ use std::os::raw::c_char;
 use std::slice;
 use std::sync::Arc;
 
-
+/// # Safety
+/// * call back, all param not null
 pub unsafe extern "C" fn ssl_key_log_export(derived: &DerivedKey, label: *const c_char, key: *const u8, key_len: usize) {
     let label = unsafe { CStr::from_ptr(label) };
     let key = unsafe { slice::from_raw_parts(key, key_len) };
-    derived.export_key(label.to_str().unwrap_or(""), key);
+    derived.export_key(false, label.to_str().unwrap_or(""), key);
 }
 
 #[repr(C)]
 pub struct DerivedKey {
     pub(crate) client_random: [u8; 32],
+    pub(crate) inner_random: [u8; 32],
     pub(crate) server_random: [u8; 32],
     pub(crate) traffic_secret: TrafficSecret,
     pub(crate) hash: HashType,
     pub(crate) use_ems: bool,
     pub(crate) quic: bool,
+    pub(crate) ech_accepted: bool,
     pub(crate) session: TlsSession,
     prf: Prf,
     key_block: KeyBlock,
@@ -42,6 +45,7 @@ impl DerivedKey {
             prf: Prf::default(),
             hash: HashType::Sha256,
             client_random: rand::random::<[u8; 32]>(),
+            inner_random: rand::random(),
             server_random: rand::random::<[u8; 32]>(),
             use_ems: false,
             traffic_secret: TrafficSecret {
@@ -54,6 +58,7 @@ impl DerivedKey {
             session,
             key_log,
             quic,
+            ech_accepted: false,
         }
     }
 
@@ -65,10 +70,13 @@ impl DerivedKey {
         self.key_block.init(self.quic, typ, suite);
     }
 
-    fn export_key(&self, label: &str, key: &[u8]) {
+    fn export_key(&self, inner: bool, label: &str, key: &[u8]) {
         let Some(ref key_log) = self.key_log else { return; };
         let Ok(mut f) = OpenOptions::new().create(true).append(true).open(key_log.as_str()) else { return; };
-        let random = hex::encode(self.client_random);
+        let random = match inner {
+            true => hex::encode(self.inner_random),
+            false => hex::encode(self.client_random)
+        };
         let _ = writeln!(f, "{} {} {}", label, random, hex::encode(key));
     }
 
@@ -80,7 +88,7 @@ impl DerivedKey {
             false => ("master secret", [self.client_random, self.server_random].concat())
         };
         self.prf.prf(&share_secret, label, &seed, self.session.master_secret_mut())?;
-        self.export_key("CLIENT_RANDOM", self.session.master_secret());
+        self.export_key(self.ech_accepted, "CLIENT_RANDOM", self.session.master_secret());
         Ok(())
     }
 
@@ -92,11 +100,11 @@ impl DerivedKey {
         //client handshake traffic
         let mut hkdf = Hkdf::new(&derived, &share_secret, self.hash)?;
         hkdf.hkdf("tls13 c hs traffic", session_hash, self.traffic_secret.client_traffic_mut())?;
-        self.export_key("CLIENT_HANDSHAKE_TRAFFIC_SECRET", self.traffic_secret.client_traffic());
+        self.export_key(self.ech_accepted, "CLIENT_HANDSHAKE_TRAFFIC_SECRET", self.traffic_secret.client_traffic());
         //server handshake traffic
         hkdf.hkdf("tls13 s hs traffic", session_hash, self.traffic_secret.server_traffic_mut())?;
         self.prk = hkdf.into_prk().to_vec();
-        self.export_key("SERVER_HANDSHAKE_TRAFFIC_SECRET", self.traffic_secret.server_traffic());
+        self.export_key(self.ech_accepted, "SERVER_HANDSHAKE_TRAFFIC_SECRET", self.traffic_secret.server_traffic());
         Ok(())
     }
 
@@ -106,9 +114,9 @@ impl DerivedKey {
         hkdf.hkdf("tls13 derived", self.hash.tls13_secret()?, &mut salt)?;
         let mut hkdf = Hkdf::new(&salt, &Self::ZERO[..self.hash.hash_size()], self.hash)?;
         hkdf.hkdf("tls13 c ap traffic", session_hash, self.traffic_secret.client_traffic_mut())?;
-        self.export_key("CLIENT_TRAFFIC_SECRET_0", self.traffic_secret.client_traffic());
+        self.export_key(self.ech_accepted, "CLIENT_TRAFFIC_SECRET_0", self.traffic_secret.client_traffic());
         hkdf.hkdf("tls13 s ap traffic", session_hash, self.traffic_secret.server_traffic_mut())?;
-        self.export_key("SERVER_TRAFFIC_SECRET_0", self.traffic_secret.server_traffic());
+        self.export_key(self.ech_accepted, "SERVER_TRAFFIC_SECRET_0", self.traffic_secret.server_traffic());
         Ok(())
     }
 

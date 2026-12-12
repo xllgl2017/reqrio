@@ -4,7 +4,7 @@ mod quic;
 
 use crate::cipher::CipherError;
 use crate::coder::CodeState;
-use crate::hash::HashError;
+use crate::hash::DigestError;
 use crate::url::UrlError;
 use crate::{Alert, BufferError, SmError};
 pub use handshake::HandShakeError;
@@ -76,7 +76,7 @@ pub enum RlsError {
     Url(UrlError),
     Currently(String),
     Alert(Alert),
-    HasherError(HashError),
+    HasherError(DigestError),
     Cipher(CipherError),
     Sm(SmError),
     Cert(CertError),
@@ -254,8 +254,8 @@ impl From<HandShakeError> for RlsError {
     }
 }
 
-impl From<HashError> for RlsError {
-    fn from(value: HashError) -> Self {
+impl From<DigestError> for RlsError {
+    fn from(value: DigestError) -> Self {
         RlsError::HasherError(value)
     }
 }

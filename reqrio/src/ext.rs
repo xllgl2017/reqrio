@@ -61,6 +61,15 @@ pub trait ReqExt: Sized {
         self
     }
 
+    /// enable/diable ech
+    /// When disabled, only internal HTTPS DNS queries are disabled. 
+    /// Still using `ech::add` to add `ECH` configuration and encode `ECH`
+    fn set_ech(&mut self, ech: bool);
+    fn with_ech(mut self, ech: bool) -> Self {
+        self.set_ech(ech);
+        self
+    }
+
     /// * Must be set before establishing the TLS connection; otherwise call `re_conn`.
     /// * HTTP/2.0 is used by default; the actual protocol is negotiated with the server.
     fn set_alpn(&mut self, alpn: ALPN);

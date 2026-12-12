@@ -48,7 +48,6 @@ pub struct Writer {
     end: usize,
     ptr: *mut u8,
     _rsv1: bool,
-    _rsv2: usize,
 }
 
 impl Writer {
@@ -59,7 +58,6 @@ impl Writer {
             end: 0,
             ptr,
             _rsv1: false,
-            _rsv2: 0,
         }
     }
 

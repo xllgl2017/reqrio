@@ -27,7 +27,6 @@ fn get_https_sync(addr: &Addr) -> HlsResult<SocketAddr> {
     }
     let mut writing = SYNC_DNS.write()?;
     let ip_addr = *cache.addrs.first().ok_or(io::Error::from(ErrorKind::AddrNotAvailable))?;
-    // let ech = cache.ech_config.clone();
     writing.insert(addr.host().to_string(), cache);
     Ok(SocketAddr::new(ip_addr, addr.port()))
 }
@@ -130,8 +129,6 @@ pub struct DNSCache {
     addrs: Vec<IpAddr>,
     alpn: Vec<ALPN>,
     ech_queried: bool,
-    // ech_config: Option<ECHConfig>,
-
     time: u64,
 }
 #[allow(unused)]
@@ -260,7 +257,7 @@ impl<S> DNSStream<S> {
                         }
                         SvcType::IPV4 => {
                             while reader.unread_len() > 0 {
-                                let v4 = Ipv4Addr::from_bits(reader.read_u32_le()?);
+                                let v4 = Ipv4Addr::from_bits(reader.read_u32()?);
                                 cache.addrs.push(IpAddr::V4(v4));
                             }
                         }
@@ -272,12 +269,8 @@ impl<S> DNSStream<S> {
                             }
                         }
                         SvcType::ECHO => {
-                            ech::add(param.value().as_slice(), host, Time::now_secs()).map_err(io::Error::other)?;
-                            // reader.read_u16()?; //len
-                            // reader.read_u16()?; //ver
-                            // reader.read_u16()?;//len
-                            // reader.add_len(6);
-                            // cache.ech_config = Some(ECHConfig::from_reader(&mut reader)?);
+                            let len=reader.read_u16()? as usize;
+                            ech::add(reader.read_slice(len)?, host, Time::now_secs()).map_err(io::Error::other)?;
                         }
                         _ => {}
                     }

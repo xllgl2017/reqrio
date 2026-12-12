@@ -1,4 +1,4 @@
-use crate::hash::HashError;
+use crate::hash::DigestError;
 use crate::{HashType, Hmac};
 use std::borrow::Cow;
 
@@ -9,13 +9,13 @@ pub struct Hkdf<'a> {
 
 
 impl<'a> Hkdf<'a> {
-    pub fn new(salt: &[u8], ikm: &[u8], hash: HashType) -> Result<Hkdf<'a>, HashError> {
+    pub fn new(salt: &[u8], ikm: &[u8], hash: HashType) -> Result<Hkdf<'a>, DigestError> {
         let mut hmac = Hkdf::new_extracting(salt, hash)?;
         hmac.update(ikm)?;
         Ok(Hkdf::from_prk(hmac.finalize()?, hash))
     }
 
-    pub fn new_extracting(salt: &[u8], hash: HashType) -> Result<Hmac, HashError> {
+    pub fn new_extracting(salt: &[u8], hash: HashType) -> Result<Hmac, DigestError> {
         let salt = match salt.is_empty() {
             true => &crate::ZERO[..hash.hash_size()],
             false => salt
@@ -30,7 +30,7 @@ impl<'a> Hkdf<'a> {
         }
     }
 
-    pub fn extend_multi(&mut self, infos: &[&[u8]], out: &mut [u8]) -> Result<(), HashError> {
+    pub fn extend_multi(&mut self, infos: &[&[u8]], out: &mut [u8]) -> Result<(), DigestError> {
         let mut prev = vec![0; self.hash.hash_size()];
         for (i, chunk) in out.chunks_mut(self.hash.hash_size()).enumerate() {
             let mut hmac = Hmac::new(&self.prk, self.hash)?;
@@ -45,11 +45,11 @@ impl<'a> Hkdf<'a> {
         Ok(())
     }
 
-    pub fn expand(&mut self, infos: &[u8], out: &mut [u8]) -> Result<(), HashError> {
+    pub fn expand(&mut self, infos: &[u8], out: &mut [u8]) -> Result<(), DigestError> {
         self.extend_multi(&[infos], out)
     }
 
-    pub fn hkdf(&mut self, label: &str, content: &[u8], out: &mut [u8]) -> Result<(), HashError> {
+    pub fn hkdf(&mut self, label: &str, content: &[u8], out: &mut [u8]) -> Result<(), DigestError> {
         let len = out.len() as u16;
         self.extend_multi(&[
             //out len u16

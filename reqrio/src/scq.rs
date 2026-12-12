@@ -17,6 +17,7 @@ pub struct ScReq {
     verify: bool,
     auto_redirect: bool,
     redirect_times: i32,
+    ech: bool,
     client_auth: Arc<CertAuth>,
     alpn: ALPN,
     key_log: Option<Arc<String>>,
@@ -38,6 +39,7 @@ impl Default for ScReq {
             fingerprint: Fingerprint::default(),
             verify: true,
             auto_redirect: true,
+            ech: false,
             redirect_times: i32::MAX,
             client_auth: Arc::new(CertAuth::default()),
             alpn: ALPN::HTTP20,
@@ -226,7 +228,7 @@ impl ScReq {
                 url: url.unwrap_or(&self.url),
                 proxy: &self.proxy,
                 timeout: &self.timeout,
-                ech: false,
+                ech: self.ech,
             };
             match self.stream.conn_sync(config, param, &self.fingerprint) {
                 Ok(alpn) => {
@@ -338,6 +340,10 @@ impl ReqExt for ScReq {
 
     fn set_key_log(&mut self, path: impl Into<String>) {
         self.key_log = Some(Arc::new(path.into()));
+    }
+
+    fn set_ech(&mut self, ech: bool) {
+        self.ech = ech;
     }
 
     fn set_alpn(&mut self, alpn: ALPN) {
