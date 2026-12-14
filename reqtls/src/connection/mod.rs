@@ -69,7 +69,7 @@ pub struct Connection {
     exchange_pub_key: Buf<'static>,
     certificates: Vec<Certificate>,
     root_stores: &'static CertStore,
-
+    sign_context: &'static [u8],
 }
 impl Default for Connection {
     fn default() -> Self {
@@ -98,7 +98,7 @@ impl Connection {
             sig_alg: SignatureAlgorithm::new(0),
             secrets: null_mut(),
             transcript: Transcript::new(DerivedKey::new(session, key_log, quic)),
-
+            sign_context: &[],
         }
     }
 
@@ -127,6 +127,11 @@ impl Connection {
 
     pub fn with_mtls(mut self, mtls: bool) -> Connection {
         self.transcript.mtls_enable = mtls;
+        self
+    }
+
+    pub fn with_sig_context(mut self, context: &'static [u8]) -> Connection {
+        self.sign_context = context;
         self
     }
 
@@ -238,18 +243,19 @@ impl Connection {
 
     pub fn verify_cert(&mut self, verify: CertificateVerify<'_>, server: bool) -> RlsResult<()> {
         #[cfg(feature = "log")]
-        info!("[CertVerify] verify={}; server={}; algorithm={}", self.verify, server, verify.hash().spec());
+        info!("[CertVerify] verify={}; server={}; algorithm={}", self.verify, server, verify.sig_alg().spec());
         if !self.verify { return Ok(()); }
         let cert = self.certificates.first().ok_or("missing cert")?;
-        let mut signer = AlgoSigner::new(cert.pubkey()?.as_slice(), verify.hash(), 0)?;
-        signer.update([0x20; 64])?;
+        let mut signer = AlgoSigner::new(cert.pubkey()?.as_slice(), verify.sig_alg(), 0)?;
+        let mut msg = Vec::with_capacity(162);
+        msg.extend([0x20; 64]);
         match server {
-            true => signer.update(b"TLS 1.3, server CertificateVerify")?,
-            false => signer.update(b"TLS 1.3, client CertificateVerify")?
+            true => msg.extend(b"TLS 1.3, server CertificateVerify"),
+            false => msg.extend(b"TLS 1.3, client CertificateVerify")
         }
-        signer.update([0])?;
-        signer.update(self.transcript.session.current_hash()?)?;
-        signer.verify_final(verify.sign())?;
+        msg.push(0);
+        msg.extend(self.transcript.session.current_hash()?);
+        signer.verify(&msg, self.sign_context, verify.sign().as_slice())?;
         Ok(())
     }
 
@@ -417,7 +423,7 @@ impl Connection {
                 let start = writer.end();
 
                 let mut verify = CertificateVerify::default();
-                let mut signer = AlgoSigner::new(pri_key_der, verify.hash(), 1)?;
+                let mut signer = AlgoSigner::new(pri_key_der, verify.sig_alg(), 1)?;
                 signer.update([0x20; 64])?;
                 signer.update(b"TLS 1.3, server CertificateVerify")?;
                 signer.update([0])?;
@@ -591,8 +597,10 @@ mod tests {
 
         let mut conn = Connection::new(TlsSession::default(), None, false);
         conn.named_curve = NamedCurve::X25519MLKEM768;
-        conn.pub_share_key().unwrap();
-        conn.diffie_hellman(&crate::rand::random::<[u8; 32]>()).unwrap();
+        let pubkey = conn.pub_share_key().unwrap();
+        assert_eq!(pubkey.len(), 1216);
+        let ret = conn.diffie_hellman(&crate::rand::random::<[u8; 32]>());
+        assert!(ret.is_err());
     }
 
     #[test]

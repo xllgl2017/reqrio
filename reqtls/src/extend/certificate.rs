@@ -11,11 +11,12 @@ pub struct CompressionMethod(u16);
 
 impl CompressionMethod {
     pub const NULL: CompressionMethod = CompressionMethod(0);
-    pub const DEFLATE: CompressionMethod = CompressionMethod(1);
+    pub const ZLIB: CompressionMethod = CompressionMethod(1);
     pub const BROTLI: CompressionMethod = CompressionMethod(2);
+    pub const ZSTD: CompressionMethod = CompressionMethod(3);
     pub const GZIP: CompressionMethod = CompressionMethod(0xFFFF);
-    pub const ZSTD: CompressionMethod = CompressionMethod(0xFFFE);
-    pub fn new(value: u16) -> CompressionMethod {
+    pub const DEFLATE: CompressionMethod = CompressionMethod::new(0xFFFE);
+    pub const fn new(value: u16) -> CompressionMethod {
         CompressionMethod(value)
     }
 
@@ -33,12 +34,15 @@ impl CompressionMethod {
         self.0
     }
 
-    pub fn spec(&self) -> &str {
+    pub const fn spec(&self) -> &str {
         match self.0 {
-            0 => "Null",
-            1 => "Deflate",
-            2 => "Brotli",
-            _ => "Reserved",
+            0 => "null",
+            1 => "zlib",
+            2 => "brotli",
+            3 => "zstd",
+            0xFFFF => "gzip",
+            0xFFFE => "deflate",
+            _ => "reserved",
         }
     }
 }

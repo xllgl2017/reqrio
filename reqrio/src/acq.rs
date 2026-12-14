@@ -29,6 +29,7 @@ pub struct AcReq {
     responses: HashMap<u64, StreamMessage>,
     recv_ids: HashSet<u64>,
     version: Version,
+    sig_context: &'static [u8],
 }
 
 impl Default for AcReq {
@@ -52,6 +53,7 @@ impl Default for AcReq {
             responses: HashMap::with_capacity(20),
             recv_ids: HashSet::new(),
             version: Version::TLS_1_3,
+            sig_context: &[],
         }
     }
 }
@@ -226,6 +228,7 @@ impl AcReq {
                 key_log: self.key_log.clone(),
                 session: self.tls_session.take(),
                 version: self.version,
+                sig_context: self.sig_context,
             }, ConnParam {
                 url: url.unwrap_or(&self.url),
                 proxy: &self.proxy,
@@ -375,8 +378,7 @@ impl ReqExt for AcReq {
         self.ignore_order = keep_sort;
         Ok(())
     }
+    fn set_sig_ctx(&mut self, sig_ctx: &'static [u8]) {
+        self.sig_context = sig_ctx;
+    }
 }
-
-unsafe impl Send for AcReq {}
-
-unsafe impl Sync for AcReq {}

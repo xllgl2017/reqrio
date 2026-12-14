@@ -516,7 +516,8 @@ mod tests {
         assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
     }
 
-    #[cfg_attr(feature = "quic", test)]
+    #[cfg(feature = "quic")]
+    #[test]
     fn test_build_quic_default() {
         let token = fs::read_to_string("../TOKEN").unwrap_or_else(|_| {
             env::var("REQRIO_TOKEN").unwrap_or("".to_string())

@@ -41,12 +41,8 @@ pub trait StreamHandle {
     fn handle_server_hello(param: &mut StreamParam<'_>, config: &ClientConfig, version: Version, server_hello: ServerHello) -> Result<bool, RlsError> {
         let hello_retry = param.conn.set_by_server_hello(&server_hello, version)?;
         if hello_retry {
-            // param.conn.transcript.inner_hello.reset();
             #[cfg(feature = "log")]
             debug!("[ParsingServerHello] hello_retry=true; retry_share={:?}", param.conn.named_curve());
-            // if param.conn.named_curve().pubkey_len() > 1000 && param.conn.transcript.inner_hello.capacity() < 1000 {
-            //     param.conn.transcript.inner_hello.resize(2048)?;
-            // }
             let server_entries = [KeyEntry::new(param.conn.named_curve())];
             let mut record_param = RecordParam::from(config);
             record_param.writer = param.write_buffer;

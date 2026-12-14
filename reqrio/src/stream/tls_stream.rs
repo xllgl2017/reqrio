@@ -45,14 +45,15 @@ impl<S> TlsStream<S> {
             #[cfg(feature = "async")]
             write_offset: 0,
             #[cfg(feature = "async")]
-            timeout:_timeout,
+            timeout: _timeout,
         }
     }
 
     pub fn connect(mut config: ClientConfig<'_>, timeout: Timeout, stream: S) -> TlsConnecting<'_, S> {
         let session = config.session.as_ref().cloned().unwrap_or_default();
         let conn = Connection::new_client(session, config.key_log.take(), false)
-            .with_verify(config.verify).with_mtls(!config.client_cert.is_empty());
+            .with_verify(config.verify).with_mtls(!config.client_cert.is_empty())
+            .with_sig_context(config.sig_context);
         TlsConnecting {
             sent_client_hello: false,
             state: ConnState::Connecting(Box::new(TlsStream::new(conn, timeout, stream))),
