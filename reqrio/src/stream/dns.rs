@@ -223,7 +223,6 @@ impl<S> DNSStream<S> {
             }
             _=>{
                 let resolv = std::fs::read_to_string("/etc/resolv.conf").ok()?.replace("\r\n", "\n");
-                let mut res = vec![];
                 for line in resolv.split("\n") {
                     if !line.starts_with("nameserver") { continue; }
                     let mut ip = line.split(" ");
