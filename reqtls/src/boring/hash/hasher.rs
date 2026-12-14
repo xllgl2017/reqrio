@@ -87,8 +87,8 @@ impl Hasher {
         Ok(self.buf[..len as usize].to_vec())
     }
 
-    pub const fn hash_type(&self) -> &HashType {
-        &self.hash_type
+    pub const fn hash_type(&self) -> HashType {
+        self.hash_type
     }
 
     pub const fn initialed(&self) -> bool {

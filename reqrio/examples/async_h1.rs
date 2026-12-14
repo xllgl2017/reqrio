@@ -1,7 +1,5 @@
 use reqrio::*;
 use std::fs;
-use std::fs::File;
-use std::io::Write;
 
 #[cfg(feature = "log")]
 const LOGER: Logger = Logger {

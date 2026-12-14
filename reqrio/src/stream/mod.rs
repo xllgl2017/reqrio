@@ -233,7 +233,7 @@ impl HTTPStream {
                 let _ = self.stream_mut().and_then(|stream| stream.shutdown().wait());
                 let peer_addr = dns::get_dns_sync(param.url.addr(), param.ech)?;
                 let addr = param.proxy.socket_addr(peer_addr)?;
-                let stream = std::net::TcpStream::connect_timeout(&addr, param.timeout.connect()).unwrap();
+                let stream = std::net::TcpStream::connect_timeout(&addr, param.timeout.connect())?;
                 stream.set_read_timeout(Some(param.timeout.read()))?;
                 stream.set_write_timeout(Some(param.timeout.write()))?;
                 let (alpn, stream) = Stream::connect(config, param, finger, stream).wait()?;
@@ -274,7 +274,9 @@ impl HTTPStream {
             h3 if h3 == ALPN::HTTP30 => {
                 let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await?;
                 let peer_addr = dns::get_dns_async(param.url.addr(), param.ech).await?;
-                let stream = QUICStream::connect(socket, peer_addr, config, param.timeout.clone());
+                let mut timeout = param.timeout.clone();
+                timeout.reset_connect();
+                let stream = QUICStream::connect(socket, peer_addr, config, timeout);
                 *self = Stream::connect_quic(finger.h3(), stream).await?;
                 Ok(ALPN::HTTP30)
             }

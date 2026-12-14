@@ -26,7 +26,7 @@ pub trait StreamHandle {
         record_param.writer = param.write_buffer;
         record_param.conn = param.conn;
         config.fingerprint.build_client_hello(&mut record_param)?;
-        param.conn.update_session(&param.write_buffer.filled()[5..])?;
+        param.conn.update_session(HandshakeType::ClientHello, &param.write_buffer.filled()[5..])?;
         // println!("{}  {}", record_param._rsv2, record_param._rsv5);
 
         // param.conn.inner_offset = record_param._rsv2;
@@ -41,12 +41,12 @@ pub trait StreamHandle {
     fn handle_server_hello(param: &mut StreamParam<'_>, config: &ClientConfig, version: Version, server_hello: ServerHello) -> Result<bool, RlsError> {
         let hello_retry = param.conn.set_by_server_hello(&server_hello, version)?;
         if hello_retry {
-            param.conn.inner_hello.reset();
+            // param.conn.transcript.inner_hello.reset();
             #[cfg(feature = "log")]
             debug!("[ParsingServerHello] hello_retry=true; retry_share={:?}", param.conn.named_curve());
-            if param.conn.named_curve().pubkey_len() > 1000 && param.conn.inner_hello.capacity() < 1000 {
-                param.conn.inner_hello.resize(2048)?;
-            }
+            // if param.conn.named_curve().pubkey_len() > 1000 && param.conn.transcript.inner_hello.capacity() < 1000 {
+            //     param.conn.transcript.inner_hello.resize(2048)?;
+            // }
             let server_entries = [KeyEntry::new(param.conn.named_curve())];
             let mut record_param = RecordParam::from(config);
             record_param.writer = param.write_buffer;
@@ -55,7 +55,7 @@ pub trait StreamHandle {
             record_param.entries = server_entries.as_ptr();
             record_param.hrr = true;
             config.fingerprint.build_client_hello(&mut record_param)?;
-            param.conn.update_session(&param.write_buffer.filled()[5..])?;
+            param.conn.update_session(HandshakeType::ClientHello, &param.write_buffer.filled()[5..])?;
             *param.hello_retrying = true;
             return Ok(true);
         }
@@ -80,7 +80,7 @@ pub trait StreamHandle {
             // param.write_buffer.write_u16(certificate.len() as u16)?;
             Certificates::build(param.write_buffer, param.conn.version(), config.client_cert)?;
             param.write_buffer.write_u16_in(start, (param.write_buffer.end() - start - 2) as u16)?;
-            param.conn.update_session(param.write_buffer.slice_at(offset + 5))?;
+            param.conn.update_session(HandshakeType::Certificate, param.write_buffer.slice_at(offset + 5))?;
         }
         let offset = param.write_buffer.offset().end;
         //client key exchange
@@ -92,14 +92,14 @@ pub trait StreamHandle {
         param.write_buffer.write_u16(client_key_exchange.len(kea) as u16)?;
         client_key_exchange.write_to(param.write_buffer, kea)?;
 
-        param.conn.update_session(param.write_buffer.slice_at(offset + 5))?;
+        param.conn.update_session(HandshakeType::ClientKeyExchange, param.write_buffer.slice_at(offset + 5))?;
         param.conn.make_cipher(false)?;
 
         //certificate verify
         if !config.client_cert.is_empty() && !config.client_cert.is_empty() {
             let offset = param.write_buffer.len();
             param.conn.handle_mtls_client(param.write_buffer, config.cert_key)?;
-            param.conn.update_session(param.write_buffer.slice_at(offset + 5))?;
+            param.conn.update_session(HandshakeType::CertificateVerify, param.write_buffer.slice_at(offset + 5))?;
         }
         //change_cipher_spec
         param.write_buffer.write_u8(20)?;
@@ -133,7 +133,7 @@ pub trait StreamHandle {
             param.write_buffer.write_u16((ticket.len() + 1) as u16)?;
             param.write_buffer.write_u8(HandshakeType::NewSessionTicket.into_inner())?;
             ticket.write_to(param.write_buffer)?;
-            param.conn.update_session(param.write_buffer.slice_at(offset + 5))?;
+            param.conn.update_session(HandshakeType::NewSessionTicket, param.write_buffer.slice_at(offset + 5))?;
         }
         if (param.conn.certs().is_empty()) || param.conn.server() {
             #[cfg(feature = "log")]
@@ -151,25 +151,25 @@ pub trait StreamHandle {
         trace!("[HandleHandshake] message: {:?}]", message);
         match message.parsed {
             MessageParsed::ServerHello(server_hello) => {
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.update_session(HandshakeType::ServerHello, message.encoded.as_ref())?;
                 let config = config.as_mut().and_then(|x| x.client_mut())
                     .ok_or(HandShakeError::MissingClientConfig)?;
                 let hello_retry = Self::handle_server_hello(param, config, version, server_hello)?;
                 if hello_retry { return Ok(()); }
             }
             MessageParsed::Certificate(v) => {
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.update_session(HandshakeType::Certificate, message.encoded.as_ref())?;
                 let config = config.as_mut().and_then(|x| x.client_mut())
                     .ok_or(HandShakeError::MissingClientConfig)?;
                 param.conn.set_by_certificate(v, config.ca_certs, config.sni)?;
             }
-            MessageParsed::CertificateStatus(_) => param.conn.update_session(message.encoded.as_ref())?,
+            MessageParsed::CertificateStatus(_) => param.conn.update_session(HandshakeType::CertificateStatus, message.encoded.as_ref())?,
             MessageParsed::ServerKeyExchange(v) => {
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.update_session(HandshakeType::ServerKeyExchange, message.encoded.as_ref())?;
                 param.conn.set_by_server_exchange_key(v)?
             }
             MessageParsed::ServerHelloDone(_) => {
-                param.conn.update_session(message.encoded)?;
+                param.conn.update_session(HandshakeType::ServerHelloDone, message.encoded)?;
                 let config = config.as_mut().and_then(|x| x.client_mut())
                     .ok_or(HandShakeError::MissingClientConfig)?;
                 Self::handle_server_hello_done(param, config)?;
@@ -177,51 +177,51 @@ pub trait StreamHandle {
                 return Ok(());
             }
             MessageParsed::ClientHello(v) => {
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.update_session(HandshakeType::ClientHello, message.encoded.as_ref())?;
                 let config = config.as_mut().and_then(|x| x.server_mut())
                     .ok_or(HandShakeError::MissingClientConfig)?;
                 let reader = Reader::from_ptr(v.extensions as *const u8, v.extend_len as usize);
-                param.conn.handle_extension(reader, &[])?;
+                param.conn.handle_extension(reader)?;
                 param.conn.handle_client_hello(param.write_buffer, config, v)?;
                 return Ok(());
             }
             MessageParsed::ClientKeyExchange(v) => {
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.update_session(HandshakeType::ClientKeyExchange, message.encoded.as_ref())?;
                 param.conn.set_by_client_exchange_key(v);
                 param.conn.make_cipher(false)?;
             }
             MessageParsed::CertificateRequest(v) => {
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.update_session(HandshakeType::CertificateRequest, message.encoded.as_ref())?;
                 let config = config.as_mut().and_then(|x| x.client_mut())
                     .ok_or(HandShakeError::MissingClientConfig)?;
                 param.conn.set_by_cert_req(v, config.client_cert.first())?;
             }
             MessageParsed::NewSessionTicket(ticket) => {
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.update_session(HandshakeType::NewSessionTicket, message.encoded.as_ref())?;
                 param.conn.set_by_session_ticket(ticket)
             }
             MessageParsed::Finished(_) => {
                 param.conn.verify_finish(message.encoded.as_ref(), !param.conn.server())?;
                 *param.handshake_finish = true;
                 if !(param.conn.version() == Version::TLS_1_3 && param.conn.server()) {
-                    if !param.conn.derived.quic { param.write_buffer.write_slice(&Self::CHANGE_CIPHER_SPEC)?; }
+                    if !param.conn.transcript.derived.quic { param.write_buffer.write_slice(&Self::CHANGE_CIPHER_SPEC)?; }
                     let len = param.conn.make_finish_message(param.write_buffer.unfilled(), false)?;
                     param.write_buffer.add_len(len);
                 }
             }
             MessageParsed::EncryptedExtension(ee) => {
-                param.conn.handle_extension(Reader::from_ptr(ee.extension as *const u8, ee.ext_len as usize), &[])?;
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.handle_extension(Reader::from_ptr(ee.extension as *const u8, ee.ext_len as usize))?;
+                param.conn.update_session(HandshakeType::EncryptedExtensions, message.encoded.as_ref())?;
             }
             MessageParsed::CompressedCertificate(cc) => {
                 let config = config.as_mut().and_then(|x| x.client_mut())
                     .ok_or(HandShakeError::MissingClientConfig)?;
                 param.conn.set_by_compressed_certificate(cc, config.ca_certs, config.sni)?;
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.update_session(HandshakeType::CompressedCertificate, message.encoded.as_ref())?;
             }
             MessageParsed::CertificateVerify(verify) => {
                 param.conn.verify_cert(verify, true)?;
-                param.conn.update_session(message.encoded.as_ref())?;
+                param.conn.update_session(HandshakeType::CertificateVerify, message.encoded.as_ref())?;
             }
             _ => {
                 #[cfg(all(debug_assertions, feature = "log"))]

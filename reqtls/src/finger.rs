@@ -116,7 +116,7 @@ pub struct RecordParam<'a> {
     pub alpn: *const ALPN,
     pub version: Version,
     pub writer: *mut Writer,
-    pub finger_type: c_int,
+    pub finger_type: u8,
     pub hrr: bool,
     pub entries_count: usize,
     pub entries: *const KeyEntry,
@@ -125,8 +125,6 @@ pub struct RecordParam<'a> {
     pub _rsv1: bool,
     pub _rsv2: usize,
     pub _rsv3: *mut c_void,
-    // pub _rsv4: *mut c_void,
-    // pub _rsv5: usize,
     pub _rsv6: *const c_void,
 
     pub export: EchKeyLogExport,
@@ -147,10 +145,8 @@ impl Default for RecordParam<'static> {
             _rsv1: false,
             _rsv2: 0,
             _rsv3: null_mut(),
-            // _rsv4: null_mut(),
-            // _rsv5: 0,
             _rsv6: null(),
-            export: key::ssl_key_log_export,
+            export: ssl_key_log_export,
         }
     }
 }
@@ -170,10 +166,8 @@ impl<'a> From<&ClientConfig<'a>> for RecordParam<'a> {
             _rsv1: false,
             _rsv2: 0,
             _rsv3: null_mut(),
-            // _rsv4: null_mut(),
-            // _rsv5: 0,
             _rsv6: null(),
-            export: key::ssl_key_log_export,
+            export: ssl_key_log_export,
         }
     }
 }
@@ -182,16 +176,19 @@ impl<'a> TlsFinger<'a> {
     pub const DEFAULT: &'static TlsFinger<'static> = &TlsFinger::Default;
     pub fn build_client_hello(&self, param: &mut RecordParam) -> RlsResult<()> {
         match self {
-            TlsFinger::Default => unsafe { Record_build(param, 1) }
+            TlsFinger::Default => {
+                param.finger_type = 0b1000_0000;
+                unsafe { Record_build(param, 1) }
+            }
             TlsFinger::ClientHello { bytes, record_version } => unsafe {
-                param.finger_type = 1;
+                param.finger_type = 0b0100_0000;
                 let mut reader = Reader::from_slice(bytes.as_ref());
                 reader.read_u8()?;
                 let client_hello = ClientHello::from_reader(&mut reader)?;
                 Record_build_client_hello(param, *record_version, &client_hello)
             }
             TlsFinger::Custom { suites, extensions, message_version, record_version } => {
-                param.finger_type = 2;
+                param.finger_type = 0b0010_0000;
                 let suites = suites.iter().map(|x| x.value()).collect::<Vec<_>>();
                 let extensions = extensions.iter().map(Extend::from_extension).collect::<Vec<_>>();
                 let client_hello = ClientHello {
@@ -449,11 +446,22 @@ mod tests {
     use crate::extend::ExtensionType;
     use crate::finger::{Extension, RecordParam};
     use crate::*;
+    use std::ffi::CString;
+    use std::os::raw::c_char;
     use std::ptr::{null, null_mut};
-    use std::sync::Arc;
+    use std::{env, fs};
+
+    unsafe extern "C" {
+        fn is_subscription(token: *const c_char) -> bool;
+    }
+
 
     #[test]
     fn test_build_client_hello() {
+        let token = fs::read_to_string("../TOKEN").unwrap_or_else(|_| {
+            env::var("REQRIO_TOKEN").unwrap_or("".to_string())
+        });
+        unsafe { is_subscription(CString::from_vec_unchecked(token.into_bytes()).as_ptr()) };
         let mut record = hex::decode("16030106b4010006b00303f9c1f4f02e973b7c0ad7d2dd63318d231cd95b400ba97583b0308aa569128d5c207391e6fb8385fdffe0451547e7728714d69ded3d08afd7b896115e1c1f7ac33500202a2a130113021303c02bc02fc02cc030cca9cca8c013c014009c009d002f0035010006472a2a0000000500050100000000002b0007060a0a030403030023000000170000fe0d00ba0000010001e9002003f4432d9d68a1633d044fef75411c0143075011d1b8f5a85f78c343d0edf11b0090462702887383eff94e911d28c1fbe8f4327bc28f6e1cb5a1eef835666fbea10dd8137a39b4d115f0307ff08e8716fc3b1eb358d71763758a947eb5aa152f728def3c5809ca720b0b48e7d9bc8cb3ec490da5bc9cb1abf56c0e173dd9cc50b36a512da940dc1a59f05804d37795bd7991495b19db7680aecfb881964949896c4d884d177a55377e3cfdb1d9e8fe0470be002d0002010144cd00050003026832001b00030200020010000e000c02683208687474702f312e31000d001200100403080404010503080505010806060100120000000b0002010000000010000e00000b636e2e62696e672e636f6dff01000100003304ef04edeaea00010011ec04c08e6b216767083516290a1242cea38a38b67f372413f55a915f3353f9b5b66088159ee500da352842fa8377708e3993227c989d5dab312a52a8f06340db44b796505af2267b71a0781fa990c79a057df7cd844ac095ca7d3284a759bccae1f9b132db3b6d93b8f7d81a9e2b09dae6c573d1c81aab35079561cb5c1387e2600b43b8f3f0cd53f73d2c847746642121290a316a56d439017764186da3287443346781120bd568813bbd5d342bdef62482e19d28d156d69cb9af04506a7095cef97eaeb571c8eb05536836a686459ad609451733856134b55994bd3973f73b48d187489f371e4d2384675842bc3196121cafd42c1ed08099b4425217677ee6391cdf1c1a32a4138ea546891ba4ab03c674794e031c5a9c4663b71917cfab879af163ce92012a7a8403932b1d187fbee177b444568517a10e814b1400ba5398bc04f899bdb45bac553795ac60467767bc37682738b435407c2f18c722f82132148846f65a8b627fd5a00baff7b97e419832b813285c6d04f806e9b0513ce3c9d04648412018f3eb19b2891542c4917880b435db57bc3239847bb31fe344f2576eabd3c1303c51abc04bb39b2629413c09541d6da213ca6539f64410f0a03c20bc08511825b4266017d66ce5165ee995925707a543327c9cdb490ed069c1704a7fb654ffc1af67d7cb970b048a500429e6c443380ed2a83026ca5dbd4b626b0a692ec6983e94b148a79931e4520c02934959ba9d18572fc18bf887a9e4d056c6584a79f7642f2b4fe2590b9ed0a6caba50b9258fe941890bdc634f077b8be2a67dc5a33737a49d58229a43849d9c95aed42bc2d0ca48fcaf38671daea424ac4c1f953a6c77c82c3392aee7243e399983c0bc14187355ef9b94111206fb02abcb6003f8c486d46a09ab2a4b0398c231e94c3eab4bc5668e70ea2b2588c851d92654a8cc37183edef6be7628c2169a7bdf367023045dff0980151993f5a0950587a3ff739bdf63724aa13edd535940d35f2e023e30d58549c952e65683559920ad906bf5cb4475a2ae9ba330f3d2c950b780ae0141e34b8b7ba3a71d7c020fd525fcdb08f010076307aabf25c99e4124cdc895d1959461792b79a1b004325107f699c36cad2819c8c3d2992f589fd82526a4ba828e9cc8e52b26a6460c9a7029f2da8a67d323f098257c67693b8929a360a23dc53a74e65687ca7dc5a96f09b25f50eb7876447e057b31505a167ffb8bb2117271ac84b11187ea73ba9b323102f296ead48b55f3877054bbbda23c1cd6cb6b6ba69224a484fca34da06e2179bda55c5be56c6e4dd971156496eab86bdb48b5d1d87f08201959d12193626a83a54f9428134395c0f9563d87c6417438c55ca25cbb925f07492b5ae34110822a74c827d8d79b4e1c95cd79b7edf5acc6f6b4dd033e99a68ec9c22f004843c5b89e741cb05e4b62786521ea26a2bebc9eddc9cc14c2c854915b23d14e2a6386528c34683903415508c16c7877099d1a4ccab7ccc07f1aaeb76170c4d17936e8b8d1314dc5bcc00f2b22b64cc94b243abbeb7f89c24e745487ef184ed5a2925ea9737de96f3815945a54909a1b5e6f68c38363a3e72cba70fb2f0edbb141d81902d45000e27e3c34f6f1b1ac187252f220fb316dabc9f0852b3e1a03dd117fef87b9267d475c7e78d0759a1ba2faa96429875d78a0f94933aacea3552a128b1a87961524a26e001d0020bf27edb88eec8a7692084494366aef172563b8eaf33aeb9d8b871a22c60fa564000a000c000aeaea11ec001d00170018dada000100").unwrap();
         let finger = TlsFinger::ClientHello {
             record_version: Version::TLS_1_0,
@@ -475,10 +483,8 @@ mod tests {
             _rsv1: false,
             _rsv2: 0,
             _rsv3: null_mut(),
-            // _rsv4: null_mut(),
-            // _rsv5: 0,
             _rsv6: null(),
-            export: key::ssl_key_log_export,
+            export: ssl_key_log_export,
         }).unwrap();
         assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
     }
@@ -489,7 +495,7 @@ mod tests {
         let mut writer = Writer::with_capacity(4096);
         let mut session = TlsSession::default();
         session.set_ticket(rand::random::<[u8; 274]>().to_vec());
-        let mut connection = Connection::new_client(session, Some(Arc::new("../2.log".to_string())), false);
+        let mut connection = Connection::new_client(session, None, false);
         let sni = "www.baidu.com";
         finger.build_client_hello(&mut RecordParam {
             sni: Buf::new_ref(sni.as_bytes()),
@@ -504,16 +510,49 @@ mod tests {
             _rsv1: false,
             _rsv2: 0,
             _rsv3: null_mut(),
-            // _rsv4: null_mut(),
-            // _rsv5: 0,
             _rsv6: null(),
-            export: key::ssl_key_log_export,
+            export: ssl_key_log_export,
+        }).unwrap();
+        assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
+    }
+
+    #[cfg_attr(feature = "quic", test)]
+    fn test_build_quic_default() {
+        let token = fs::read_to_string("../TOKEN").unwrap_or_else(|_| {
+            env::var("REQRIO_TOKEN").unwrap_or("".to_string())
+        });
+        unsafe { is_subscription(CString::from_vec_unchecked(token.into_bytes()).as_ptr()) };
+        let finger = TlsFinger::Default;
+        let mut writer = Writer::with_capacity(4096);
+        let mut session = TlsSession::default();
+        session.set_ticket(rand::random::<[u8; 274]>().to_vec());
+        let mut connection = Connection::new_client(session, None, true);
+        let sni = "www.baidu.com";
+        finger.build_client_hello(&mut RecordParam {
+            sni: Buf::new_ref(sni.as_bytes()),
+            alpn: &ALPN::HTTP30,
+            version: Version::TLS_1_3,
+            writer: &mut writer,
+            finger_type: 0,
+            hrr: false,
+            entries: null(),
+            entries_count: 0,
+            conn: &mut connection,
+            _rsv1: false,
+            _rsv2: 0,
+            _rsv3: null_mut(),
+            _rsv6: null(),
+            export: ssl_key_log_export,
         }).unwrap();
         assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
     }
 
     #[test]
     fn test_record() {
+        let token = fs::read_to_string("../TOKEN").unwrap_or_else(|_| {
+            env::var("REQRIO_TOKEN").unwrap_or("".to_string())
+        });
+        unsafe { is_subscription(CString::from_vec_unchecked(token.into_bytes()).as_ptr()) };
         let finger = TlsFinger::Custom {
             record_version: Version::TLS_1_0,
             message_version: Version::TLS_1_2,
@@ -603,10 +642,8 @@ mod tests {
             _rsv1: false,
             _rsv2: 0,
             _rsv3: null_mut(),
-            // _rsv4: null_mut(),
-            // _rsv5: 0,
             _rsv6: null(),
-            export: key::ssl_key_log_export,
+            export: ssl_key_log_export,
         }).unwrap();
         assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
     }

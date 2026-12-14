@@ -36,7 +36,7 @@ impl From<BufferError> for QUICError {
 
 impl From<DigestError> for QUICError {
     fn from(e: DigestError) -> Self {
-        QUICError::Rls(RlsError::HasherError(e))
+        QUICError::Rls(RlsError::DigestError(e))
     }
 }
 

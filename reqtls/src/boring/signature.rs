@@ -1,8 +1,7 @@
 use crate::boring::bindings::*;
-use crate::boring::{BczExt, BoringResExt};
-use crate::error::RlsResult;
+use crate::boring::BoringResExt;
 use crate::ffi::c_struct_free;
-use crate::{REVERSED, RlsError};
+use crate::{DigestError, REVERSED};
 #[cfg(debug_assertions)]
 use std::fmt::{Debug, Formatter};
 use std::os::raw::{c_int, c_void};
@@ -191,7 +190,7 @@ impl AlgoSigner {
         }
     }
 
-    pub(crate) fn new(key: &[u8], algorithm: SignatureAlgorithm, enc: i32) -> RlsResult<AlgoSigner> {
+    pub(crate) fn new(key: &[u8], algorithm: SignatureAlgorithm, enc: i32) -> Result<AlgoSigner, DigestError> {
         let mut signer = AlgoSigner {
             md_ctx: null_mut(),
             enc,
@@ -201,32 +200,40 @@ impl AlgoSigner {
             rsa: algorithm.is_rsa(),
             algorithm,
         };
-        unsafe { AlgoSigner_init(&mut signer, key.as_ptr(), key.len()) }.checked()?;
+        unsafe {
+            AlgoSigner_init(&mut signer, key.as_ptr(), key.len())
+        }.ok(DigestError::InitDigestError)?;
         Ok(signer)
     }
 
     #[inline]
-    pub fn update(&mut self, data: impl AsRef<[u8]>) -> RlsResult<()> {
+    pub fn update(&mut self, data: impl AsRef<[u8]>) -> Result<(), DigestError> {
         let data = data.as_ref();
-        unsafe { AlgoSigner_update(self, data.as_ptr(), data.len()) }.ok(RlsError::DigestSignError)
+        unsafe {
+            AlgoSigner_update(self, data.as_ptr(), data.len())
+        }.ok(DigestError::DigestSignError)
     }
 
     #[inline]
-    pub fn verify_final(&mut self, sign: impl AsRef<[u8]>) -> RlsResult<()> {
+    pub fn verify_final(&mut self, sign: impl AsRef<[u8]>) -> Result<(), DigestError> {
         let sign = sign.as_ref();
-        unsafe { AlgoSigner_final(self, sign.as_ptr().cast_mut(), &mut sign.len()) }.ok(RlsError::DigestVerifyError)
+        unsafe {
+            AlgoSigner_final(self, sign.as_ptr().cast_mut(), &mut sign.len())
+        }.ok(DigestError::DigestVerifyError)
     }
 
-    pub(crate) fn sign(key: &[u8], algorithm: SignatureAlgorithm, data: &[u8]) -> RlsResult<Vec<u8>> {
+    pub(crate) fn sign(key: &[u8], algorithm: SignatureAlgorithm, data: &[u8]) -> Result<Vec<u8>, DigestError> {
         let mut signer = AlgoSigner::new(key, algorithm, 1)?;
         signer.update(data)?;
         signer.sign_final()
     }
 
-    pub fn sign_final(&mut self) -> RlsResult<Vec<u8>> {
+    pub fn sign_final(&mut self) -> Result<Vec<u8>, DigestError> {
         let mut len = 512;
         let mut out = vec![0; len];
-        unsafe { AlgoSigner_final(self, out.as_mut_ptr(), &mut len) }.ok(RlsError::DigestSignError)?;
+        unsafe {
+            AlgoSigner_final(self, out.as_mut_ptr(), &mut len)
+        }.ok(DigestError::DigestSignError)?;
         out.truncate(len);
         Ok(out)
     }

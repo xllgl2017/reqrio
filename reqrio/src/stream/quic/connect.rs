@@ -47,6 +47,7 @@ pub struct QUICConnect<'a, S> {
     pub(crate) state: QUICConnState<S>,
     pub(crate) config: Config<'a>,
     pub(crate) sent_hello: bool,
+    pub(crate) hello_len: usize,
 }
 
 impl<'a, S> QUICConnect<'a, S> {
@@ -56,6 +57,7 @@ impl<'a, S> QUICConnect<'a, S> {
         state.conn.make_initial_cipher(force)?;
         let config = self.config.client_mut().ok_or(HandShakeError::MissingClientConfig)?;
         state.build_client_hello(config)?;
+        self.hello_len = state.tls_write_buffer.end();
         state.tls_write_buffer.used_empty(5);
         Ok(())
     }
@@ -66,8 +68,11 @@ impl<'a, S> QUICConnect<'a, S> {
         self.state.udp_read_buffer.reset();
         self.state.packet_offsets.clear();
         self.state.current = PacketType::Initial;
-        self.state.tls_write_buffer.reset();
-        self.build_client_hello(true)
+        // self.state.tls_write_buffer.reset();
+        self.state.conn.make_initial_cipher(true)?;
+        self.state.tls_write_buffer.reset_offset(5..self.hello_len);
+        // self.build_client_hello(true)
+        Ok(())
     }
 
     fn handshake_finish(&mut self) -> Result<QUICStream<S>, QUICError> {
@@ -192,7 +197,7 @@ impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
                 }
             }
             if connector.state.handshake_finish { break; }
-
+            connector.state.timeout.reset_read();
             let mut reader = connector.state.read_next_packet();
             let off = match Pin::new(&mut reader).poll(cx)? {
                 Poll::Pending => {

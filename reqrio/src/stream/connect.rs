@@ -85,7 +85,7 @@ impl<'a, S> TlsConnecting<'a, S> {
                 Certificates::build(&mut tls_stream.write_buffer, tls_stream.conn.version(), config.server_cert)?;
                 tls_stream.conn.gen_server_hello(&mut tls_stream.write_buffer, config.cert_key)?;
                 tls_stream.write_buffer.write_u16_in(3, (tls_stream.write_buffer.len() - 5) as u16)?;
-                tls_stream.conn.update_session(&tls_stream.write_buffer.filled()[5..])?;
+                tls_stream.conn.update_session(HandshakeType::Certificate, &tls_stream.write_buffer.filled()[5..])?;
                 tls_stream.write_buffer.write_u16_in(start, (tls_stream.write_buffer.end() - start - 2) as u16)?;
             }
             _ => {
@@ -413,7 +413,7 @@ impl<'a, S> QUICStreamConnect<'a, S> {
 #[cfg(feature = "quic")]
 impl<'a> QUICStreamConnect<'a, std::net::UdpSocket> {
     pub fn wait(mut self) -> HlsResult<HTTPStream> {
-        let mut stream = self.conn.take().ok_or("invalid connection")?.wait()?;
+        let mut stream = self.conn.take().ok_or("invalid connection")?.wait().unwrap();
         let mut writer = stream.alloc_buffer();
         self.build_settings(&mut writer)?;
         let offset = writer.len();

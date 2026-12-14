@@ -8,6 +8,8 @@ pub enum DigestError {
     InitDigestError,
     DigestUpdateError,
     DigestFinalError,
+    DigestSignError,
+    DigestVerifyError,
     HmacCtxNull,
     HmacInitError,
     HmacUpdateError,

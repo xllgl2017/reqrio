@@ -288,12 +288,13 @@ mod ext;
 #[cfg(feature = "quic")]
 pub mod quic;
 mod gm_sm;
+mod transcript;
 
 pub use alpn::ALPN;
 pub use boring::{
     base64, certificate::CertStore, certificate::CertType, certificate::Certificate, cipher, hash,
     hmac, AeadCtx, AeadDir, AlgoSigner, Cipher, CipherType, Padding, RsaCipher, RsaKey, RsaPadding,
-    SignatureAlgorithm, Aead, certificate::KeyUsage, certificate::CertError,
+    SignatureAlgorithm, Aead, certificate::KeyUsage, certificate::CertError, DigestError,
 };
 #[cfg(feature = "cert_signer")]
 pub use boring::{

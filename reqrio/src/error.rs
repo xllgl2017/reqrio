@@ -7,7 +7,7 @@ use crate::time::TimeError;
 use reqtls::cipher::CipherError;
 #[cfg(feature = "quic")]
 use reqtls::quic::QUICError;
-use reqtls::{hex, Alert, BufferError, CertError, HandShakeError, RlsError, UrlError, ALPN};
+use reqtls::{hex, Alert, BufferError, CertError, HandShakeError, RlsError, UrlError, ALPN, DigestError};
 use std::array::TryFromSliceError;
 use std::convert::Infallible;
 use std::error::Error;
@@ -243,6 +243,12 @@ impl From<HandShakeError> for HlsError {
 impl From<CertError> for HlsError {
     fn from(value: CertError) -> Self {
         HlsError::Rls(RlsError::Cert(value))
+    }
+}
+
+impl From<DigestError> for HlsError {
+    fn from(value: DigestError) -> Self {
+        HlsError::Rls(RlsError::DigestError(value))
     }
 }
 

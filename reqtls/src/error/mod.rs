@@ -32,8 +32,6 @@ pub enum RlsError {
     AeadEncryptError,
     AeadDecryptError,
     InitEvpCtxError,
-    DigestSignError,
-    DigestVerifyError,
     RsaNewError,
     BnNewError,
     BnSetWordError,
@@ -48,14 +46,7 @@ pub enum RlsError {
     InitEncryptError,
     InitDecryptError,
     PkeyDecryptError,
-    OpenX509Error,
     CertSniInvalid,
-    SkNewError,
-    SkPushError,
-    X509StoreNewError,
-    X509StoreCtxNewError,
-    X509StoreCtxInitError,
-    X509StoreAddError,
     IssuerUnknown,
     X509NewError,
     X509SetVersionFail,
@@ -76,7 +67,7 @@ pub enum RlsError {
     Url(UrlError),
     Currently(String),
     Alert(Alert),
-    HasherError(DigestError),
+    DigestError(DigestError),
     Cipher(CipherError),
     Sm(SmError),
     Cert(CertError),
@@ -90,8 +81,6 @@ impl Display for RlsError {
             RlsError::AeadEncryptError => f.write_str("Aead encrypt error"),
             RlsError::AeadDecryptError => f.write_str("Aead decrypt error"),
             RlsError::InitEvpCtxError => f.write_str("Init Evp ctx error"),
-            RlsError::DigestSignError => f.write_str("Digest sign error"),
-            RlsError::DigestVerifyError => f.write_str("Digest verify error"),
             RlsError::RsaNewError => f.write_str("Rsa new error"),
             RlsError::BnNewError => f.write_str("Bn new error"),
             RlsError::BnSetWordError => f.write_str("Bn set word error"),
@@ -106,14 +95,7 @@ impl Display for RlsError {
             RlsError::InitDecryptError => f.write_str("Init decrypt error"),
             RlsError::PkeyDecryptError => f.write_str("Pkey decrypt error"),
             RlsError::InitEncryptError => f.write_str("Init encrypt error"),
-            RlsError::OpenX509Error => f.write_str("Open X509 error"),
             RlsError::CertSniInvalid => f.write_str("cert sni error"),
-            RlsError::SkNewError => f.write_str("Sk new error"),
-            RlsError::SkPushError => f.write_str("sk push error"),
-            RlsError::X509StoreNewError => f.write_str("X509 store new error"),
-            RlsError::X509StoreCtxNewError => f.write_str("X509 store ctx new error"),
-            RlsError::X509StoreCtxInitError => f.write_str("X509 store ctx init error"),
-            RlsError::X509StoreAddError => f.write_str("X509 store add error"),
             RlsError::IssuerUnknown => f.write_str("Issuer unknown"),
             RlsError::X509NewError => f.write_str("X509 new error"),
             RlsError::X509SetVersionFail => f.write_str("X509 set version fail"),
@@ -133,7 +115,7 @@ impl Display for RlsError {
             RlsError::Url(e) => write!(f, "Url({})", e),
             RlsError::Alert(alert) => write!(f, "Alert({})", alert.desc()),
             RlsError::Currently(e) => f.write_str(e),
-            RlsError::HasherError(e) => write!(f, "Hasher({})", e),
+            RlsError::DigestError(e) => write!(f, "Hasher({})", e),
             RlsError::Cipher(e) => write!(f, "Cipher({:?})", e),
             RlsError::Sm(sm) => write!(f, "Sm({:?})", sm),
             RlsError::TZCode(state) => write!(f, "TZCode({:?})", state),
@@ -256,7 +238,7 @@ impl From<HandShakeError> for RlsError {
 
 impl From<DigestError> for RlsError {
     fn from(value: DigestError) -> Self {
-        RlsError::HasherError(value)
+        RlsError::DigestError(value)
     }
 }
 
