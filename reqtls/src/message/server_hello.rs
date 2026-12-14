@@ -50,6 +50,10 @@ impl ServerHello {
     pub fn session_id(&self) -> &[u8] {
         unsafe { slice::from_raw_parts(self.session_id, self.session_id_len as usize) }
     }
+
+    pub fn extend_reader(&self) -> Reader<'_> {
+        Reader::from_ptr(self.extensions as *const u8, self.extend_len as usize)
+    }
 }
 
 #[cfg_attr(debug_assertions, derive(Debug))]

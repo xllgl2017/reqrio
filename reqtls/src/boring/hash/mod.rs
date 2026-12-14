@@ -4,7 +4,7 @@ mod error;
 
 use crate::boring::bindings::*;
 use crate::error::RlsResult;
-pub use error::HashError;
+pub use error::DigestError;
 pub use hasher::Hasher;
 pub use hmac::Hmac;
 use std::ptr::null_mut;
@@ -48,16 +48,16 @@ impl HashType {
         }
     }
 
-    pub(crate) const fn tls13_secret(&self) -> Result<&[u8], HashError> {
+    pub(crate) const fn tls13_secret(&self) -> Result<&[u8], DigestError> {
         match self {
             HashType::Sha256 => Ok(&HashType::SHA256_SECRET),
             HashType::Sha384 => Ok(&HashType::SHA384_SECRET),
-            _ => Err(HashError::HasherNoSecret)
+            _ => Err(DigestError::HasherNoSecret)
         }
     }
 }
 
-fn digest(data: &[u8], out: *mut u8, sha: HashType) -> Result<usize, HashError> {
+fn digest(data: &[u8], out: *mut u8, sha: HashType) -> Result<usize, DigestError> {
     let mut len = 0;
     let ret = unsafe {
         EVP_Digest(
@@ -69,7 +69,7 @@ fn digest(data: &[u8], out: *mut u8, sha: HashType) -> Result<usize, HashError> 
             null_mut(),
         )
     };
-    if ret != 1 { return Err(HashError::DigestUpdateError); }
+    if ret != 1 { return Err(DigestError::DigestUpdateError); }
     Ok(len as usize)
 }
 

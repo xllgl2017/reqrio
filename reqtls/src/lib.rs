@@ -281,7 +281,6 @@ mod alpn;
 mod url;
 mod config;
 mod buffer;
-mod dns;
 mod hkdf;
 mod key;
 mod finger;
@@ -289,33 +288,34 @@ mod ext;
 #[cfg(feature = "quic")]
 pub mod quic;
 mod gm_sm;
+mod transcript;
 
 pub use alpn::ALPN;
 pub use boring::{
     base64, certificate::CertStore, certificate::CertType, certificate::Certificate, cipher, hash,
-    hmac, AeadCtx, AeadDir, AlgoSigner, Cipher, CipherType, Padding, RsaCipher,
-    RsaKey, RsaPadding, SignatureAlgorithm,
+    hmac, AeadCtx, AeadDir, AlgoSigner, Cipher, CipherType, Padding, RsaCipher, RsaKey, RsaPadding,
+    SignatureAlgorithm, Aead, certificate::KeyUsage, certificate::CertError, DigestError,
 };
 #[cfg(feature = "cert_signer")]
 pub use boring::{
     certificate::BasicConstraint, certificate::CertExtend, certificate::CertSigner, certificate::DnType,
-    certificate::KeyIdentifier, certificate::KeyUsage, certificate::SubjectAltName,
+    certificate::KeyIdentifier, certificate::SubjectAltName,
 };
-pub use buffer::{u24, Buf, BufferError, Reader, Writer};
+pub use buffer::{u24, Buf, BufferError, Reader, Writer, BufPtr};
 pub use config::{ClientConfig, Config, ServerConfig};
 pub use connection::Connection;
 pub use error::{HandShakeError, RlsError};
 pub use ext::{StreamHandle, StreamParam};
 pub use extend::{
-    Aead, CompressCertificate, CompressionMethod, EcPointFormat, EncryptClientHello, Extension,
-    ExtensionType, KeyEntry, PskMode, ServerName, StatusRequest,
+    CompressCertificate, CompressionMethod, EcPointFormat, Extension, ECHConfig,
+    ExtensionType, KeyEntry, PskMode, ServerName, StatusRequest, ech,
 };
-pub use finger::{TlsFinger, RecordParam, Finger};
+pub use finger::{TlsFinger, RecordParam, Finger, EchKeyLogExport};
 pub use gm_sm::*;
 pub use hash::{HashType, Hasher, Hmac};
 pub use hex;
 pub use hkdf::Hkdf;
-pub use key::{KeyType, TlsSession};
+pub use key::{KeyType, TlsSession, ssl_key_log_export};
 #[cfg(feature = "log")]
 pub use log::*;
 pub use message::{Alert, CertificateRequest, CertificateVerify, Certificates, ClientHello, ClientKeyExchange,
@@ -331,6 +331,7 @@ pub use version::Version;
 pub type Buffer = Writer;
 
 
+pub const ZERO: [u8; 64] = [0; 64];
 pub const REVERSED: [u16; 16] = [0x0a0a, 0x1a1a, 0x2a2a, 0x3a3a, 0x4a4a, 0x5a5a, 0x6a6a, 0x7a7a, 0x8a8a, 0x9a9a, 0xaaaa, 0xbaba, 0xcaca, 0xdada, 0xeaea, 0xfafa];
 //(?s)  /\*(.*?)-----BEGIN CERTIFICATE----
 

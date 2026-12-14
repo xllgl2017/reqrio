@@ -4,10 +4,27 @@ use crate::boring::BoringResExt;
 use crate::boring::bindings::EVP_AEAD_DEFAULT_TAG_LENGTH;
 use crate::buffer::{CipherEncodeBuffer, TlsDecodeBuffer};
 use crate::error::RlsResult;
-use crate::extend::Aead;
 use crate::ffi::c_struct_free;
 use std::os::raw::{c_int, c_void};
 use std::ptr::null_mut;
+
+#[derive(Debug, Clone, Copy)]
+#[allow(non_camel_case_types)]
+#[repr(C)]
+pub enum Aead {
+    AES_128_GCM = 0x1,
+    AES_256_GCM = 0x2,
+    ChaCha20_POLY1305 = 0x3,
+    AES_128_CCM = 0x4,
+    AES_128_CCM_8 = 0x5,
+    AES_128_CBC_SHA = 0xFF,
+    AES_128_CBC_SHA256 = 0xFE,
+    AES_256_CBC_SHA = 0xFD,
+    AES_256_CBC_SHA256 = 0xFC,
+    AES_256_CBC_SHA384 = 0xFB,
+    SM4_GCM = 0xFA,
+    SM4_CBC_SM3 = 0xF9,
+}
 
 
 #[repr(C)]
@@ -129,15 +146,14 @@ impl AeadCtx {
     }
 
     pub fn seal_bytes(&self, nonce: &[u8], aad: &[u8], plaintext: &[u8]) -> RlsResult<Vec<u8>> {
+        debug_assert!(!self.is_null());
         let mut output = vec![0u8; plaintext.len() + 16];
-        let len = self.seal_extract(nonce, aad, plaintext, &mut output)?;
-        output.truncate(len);
+        let output_len = self.seal_extract(nonce, aad, plaintext, &mut output)?;
+        output.truncate(output_len);
         Ok(output)
     }
 
-
     pub fn seal_extract(&self, nonce: &[u8], aad: &[u8], plaintext: &[u8], output: &mut [u8]) -> RlsResult<usize> {
-        debug_assert!(!self.is_null());
         let mut output_len = 0usize;
         unsafe {
             AEAD_CTX_seal(
@@ -179,6 +195,12 @@ impl AeadCtx {
     pub fn open_bytes(&self, nonce: &[u8], aad: &[u8], cipher_bytes: &[u8]) -> RlsResult<Vec<u8>> {
         debug_assert!(!self.is_null());
         let mut output = vec![0u8; cipher_bytes.len() - 16];
+        let output_len = self.open_extract(nonce, aad, cipher_bytes, &mut output)?;
+        output.truncate(output_len);
+        Ok(output)
+    }
+
+    pub fn open_extract(&self, nonce: &[u8], aad: &[u8], cipher_bytes: &[u8], output: &mut [u8]) -> RlsResult<usize> {
         let mut output_len = 0usize;
         unsafe {
             AEAD_CTX_open(
@@ -194,9 +216,10 @@ impl AeadCtx {
                 aad.len(),
             )
         }.ok(RlsError::AeadEncryptError)?;
-        output.truncate(output_len);
-        Ok(output)
+        Ok(output_len)
     }
+
+    pub fn iv(&self) -> &Iv { &self.iv }
 
     pub fn is_null(&self) -> bool {
         self.ctx.is_null() && self.rsv == [0; 32]

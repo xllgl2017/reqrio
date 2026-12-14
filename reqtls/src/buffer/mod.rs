@@ -48,7 +48,6 @@ pub struct Writer {
     end: usize,
     ptr: *mut u8,
     _rsv1: bool,
-    _rsv2: usize,
 }
 
 impl Writer {
@@ -59,7 +58,6 @@ impl Writer {
             end: 0,
             ptr,
             _rsv1: false,
-            _rsv2: 0,
         }
     }
 
@@ -551,6 +549,8 @@ impl BufPtr {
 
     pub fn len(&self) -> usize { self.len }
 
+    pub fn len_mut(&mut self) -> &mut usize { &mut self.len }
+
     pub fn check_ptr(&mut self, len: usize) -> Result<(), BufferError> {
         if self.is_null() || len == usize::MAX { return Err(BufferError::Nullptr); };
         self.len = len;
@@ -562,6 +562,7 @@ impl BufPtr {
     }
 }
 
+#[cfg(debug_assertions)]
 impl Debug for BufPtr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self.as_slice())

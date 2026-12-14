@@ -23,7 +23,7 @@ pub(crate) enum QId {
     AId(u64),
 }
 
-#[derive(Debug)]
+#[cfg_attr(debug_assertions, derive(Debug))]
 pub(crate) struct Queue {
     pub(crate) bid: u64,
     pub(crate) fin: bool,
@@ -62,12 +62,9 @@ pub struct QUICStream<S> {
 
 
 impl<S> QUICStream<S> {
-    #[cfg_attr(not(feature = "async"), allow(unused_mut))]
-    pub fn connect(socket: S, remote_addr: SocketAddr, config: ClientConfig<'_>, mut timeout: Timeout) -> QUICConnect<'_, S> {
+    pub fn connect(socket: S, remote_addr: SocketAddr, config: ClientConfig<'_>, timeout: Timeout) -> QUICConnect<'_, S> {
         let session = config.session.clone().unwrap_or_default();
         let key_log = config.key_log.clone();
-        #[cfg(feature = "async")]
-        timeout.reset_connect();
         QUICConnect {
             state: QUICConnState::Connecting(Box::new(QUICStream {
                 socket,
@@ -93,6 +90,7 @@ impl<S> QUICStream<S> {
             })),
             config: Config::Client(config),
             sent_hello: false,
+            hello_len: 0,
         }
     }
 
@@ -123,8 +121,6 @@ impl<S> QUICStream<S> {
     }
 
     pub fn read_next_packet(&mut self) -> QUICPacketRead<'_, S> {
-        #[cfg(feature = "async")]
-        self.timeout.reset_read();
         QUICPacketRead {
             stream: self
         }
@@ -149,8 +145,7 @@ impl<S> QUICStream<S> {
         if packet.flag().packet_type() == PacketType::Initial {
             self.conn.make_initial_cipher(false)?;
         } else if packet.flag().packet_type() == PacketType::Retry {
-            self.conn.token = packet.token().to_vec();
-            self.conn.dcid = packet.sc_id().to_vec();
+            self.conn.retry(&packet);
             return Err(QUICError::InitialRetry);
         }
         if self.conn.dcid != packet.sc_id().as_ref() && !packet.sc_id().as_ref().is_empty() {
@@ -189,6 +184,7 @@ impl<S> QUICStream<S> {
                         let range_end = start - range.gap - 2;
                         start = range_end - range.range;
                         for ack in start..range_end + 1 {
+                            self.conn.recv_nums_mut().remove(ack);
                             if let Some(buffer) = self.wait_ack.remove(&ack) {
                                 self.idle_buffer.push((self.buffer_size.wrapping_add(1), buffer))
                             }

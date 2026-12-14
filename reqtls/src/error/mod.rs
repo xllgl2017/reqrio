@@ -4,8 +4,7 @@ mod quic;
 
 use crate::cipher::CipherError;
 use crate::coder::CodeState;
-use crate::dns::DNSError;
-use crate::hash::HashError;
+use crate::hash::DigestError;
 use crate::url::UrlError;
 use crate::{Alert, BufferError, SmError};
 pub use handshake::HandShakeError;
@@ -24,6 +23,7 @@ use std::str::Utf8Error;
 use std::string::FromUtf8Error;
 use std::sync::PoisonError;
 use std::time::SystemTimeError;
+use crate::boring::certificate::CertError;
 
 #[derive(Debug)]
 pub enum RlsError {
@@ -32,8 +32,6 @@ pub enum RlsError {
     AeadEncryptError,
     AeadDecryptError,
     InitEvpCtxError,
-    DigestSignError,
-    DigestVerifyError,
     RsaNewError,
     BnNewError,
     BnSetWordError,
@@ -48,14 +46,7 @@ pub enum RlsError {
     InitEncryptError,
     InitDecryptError,
     PkeyDecryptError,
-    OpenX509Error,
     CertSniInvalid,
-    SkNewError,
-    SkPushError,
-    X509StoreNewError,
-    X509StoreCtxNewError,
-    X509StoreCtxInitError,
-    X509StoreAddError,
     IssuerUnknown,
     X509NewError,
     X509SetVersionFail,
@@ -76,10 +67,10 @@ pub enum RlsError {
     Url(UrlError),
     Currently(String),
     Alert(Alert),
-    HasherError(HashError),
-    DNSError(DNSError),
+    DigestError(DigestError),
     Cipher(CipherError),
     Sm(SmError),
+    Cert(CertError),
 }
 
 impl Display for RlsError {
@@ -90,8 +81,6 @@ impl Display for RlsError {
             RlsError::AeadEncryptError => f.write_str("Aead encrypt error"),
             RlsError::AeadDecryptError => f.write_str("Aead decrypt error"),
             RlsError::InitEvpCtxError => f.write_str("Init Evp ctx error"),
-            RlsError::DigestSignError => f.write_str("Digest sign error"),
-            RlsError::DigestVerifyError => f.write_str("Digest verify error"),
             RlsError::RsaNewError => f.write_str("Rsa new error"),
             RlsError::BnNewError => f.write_str("Bn new error"),
             RlsError::BnSetWordError => f.write_str("Bn set word error"),
@@ -106,14 +95,7 @@ impl Display for RlsError {
             RlsError::InitDecryptError => f.write_str("Init decrypt error"),
             RlsError::PkeyDecryptError => f.write_str("Pkey decrypt error"),
             RlsError::InitEncryptError => f.write_str("Init encrypt error"),
-            RlsError::OpenX509Error => f.write_str("Open X509 error"),
             RlsError::CertSniInvalid => f.write_str("cert sni error"),
-            RlsError::SkNewError => f.write_str("Sk new error"),
-            RlsError::SkPushError => f.write_str("sk push error"),
-            RlsError::X509StoreNewError => f.write_str("X509 store new error"),
-            RlsError::X509StoreCtxNewError => f.write_str("X509 store ctx new error"),
-            RlsError::X509StoreCtxInitError => f.write_str("X509 store ctx init error"),
-            RlsError::X509StoreAddError => f.write_str("X509 store add error"),
             RlsError::IssuerUnknown => f.write_str("Issuer unknown"),
             RlsError::X509NewError => f.write_str("X509 new error"),
             RlsError::X509SetVersionFail => f.write_str("X509 set version fail"),
@@ -133,11 +115,11 @@ impl Display for RlsError {
             RlsError::Url(e) => write!(f, "Url({})", e),
             RlsError::Alert(alert) => write!(f, "Alert({})", alert.desc()),
             RlsError::Currently(e) => f.write_str(e),
-            RlsError::HasherError(e) => write!(f, "Hasher({})", e),
-            RlsError::DNSError(e) => write!(f, "DNSError({:?})", e),
+            RlsError::DigestError(e) => write!(f, "Hasher({})", e),
             RlsError::Cipher(e) => write!(f, "Cipher({:?})", e),
             RlsError::Sm(sm) => write!(f, "Sm({:?})", sm),
             RlsError::TZCode(state) => write!(f, "TZCode({:?})", state),
+            RlsError::Cert(cert) => write!(f, "Cert({:?})", cert),
         }
     }
 }
@@ -254,15 +236,9 @@ impl From<HandShakeError> for RlsError {
     }
 }
 
-impl From<HashError> for RlsError {
-    fn from(value: HashError) -> Self {
-        RlsError::HasherError(value)
-    }
-}
-
-impl From<DNSError> for RlsError {
-    fn from(value: DNSError) -> Self {
-        RlsError::DNSError(value)
+impl From<DigestError> for RlsError {
+    fn from(value: DigestError) -> Self {
+        RlsError::DigestError(value)
     }
 }
 
@@ -281,6 +257,12 @@ impl From<SmError> for RlsError {
 impl From<CodeState> for RlsError {
     fn from(value: CodeState) -> Self {
         RlsError::TZCode(value)
+    }
+}
+
+impl From<CertError> for RlsError {
+    fn from(value: CertError) -> Self {
+        RlsError::Cert(value)
     }
 }
 

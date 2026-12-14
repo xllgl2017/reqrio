@@ -1,10 +1,11 @@
 use crate::error::HlsResult;
 use crate::packet::*;
-use crate::stream::{HTTPStream, Stream, StreamMessage};
+use crate::stream::{CertAuth, HTTPStream, Stream, StreamMessage};
 use crate::*;
 use json::JsonValue;
 use std::collections::HashMap;
 use std::slice;
+use std::sync::Arc;
 
 pub trait ReqExt: Sized {
     fn header_mut(&mut self) -> &mut Header;
@@ -60,6 +61,15 @@ pub trait ReqExt: Sized {
         self
     }
 
+    /// enable/diable ech
+    /// When disabled, only internal HTTPS DNS queries are disabled. 
+    /// Still using `ech::add` to add `ECH` configuration and encode `ECH`
+    fn set_ech(&mut self, ech: bool);
+    fn with_ech(mut self, ech: bool) -> Self {
+        self.set_ech(ech);
+        self
+    }
+
     /// * Must be set before establishing the TLS connection; otherwise call `re_conn`.
     /// * HTTP/2.0 is used by default; the actual protocol is negotiated with the server.
     fn set_alpn(&mut self, alpn: ALPN);
@@ -78,16 +88,16 @@ pub trait ReqExt: Sized {
 
     /// Enable mTLS and provide the client certificate.
     ///```no_run
+    /// use std::sync::Arc;
     /// use reqrio::*;
     ///
     /// let mut req=ScReq::new();
-    /// let certs=Certificate::from_pem_file("path/to/cert").unwrap();
-    /// let key=RsaKey::from_pri_pem_file("path/to/cert/key").unwrap();
-    /// req.set_mtls(certs,key,None);
+    /// let auth=Arc::new(CertAuth::from_pem_file("path/to/ca","path/to/cert","path/to/key").unwrap());
+    /// req.set_client_auth(auth);
     /// ```
-    fn set_mtls(&mut self, certs: Vec<Certificate>, key: RsaKey, ca: Option<Vec<Certificate>>);
-    fn with_mtls(mut self, certs: Vec<Certificate>, key: RsaKey, ca: Option<Vec<Certificate>>) -> Self {
-        self.set_mtls(certs, key, ca);
+    fn set_client_auth(&mut self, auth: Arc<CertAuth>);
+    fn with_client_auth(mut self, auth: Arc<CertAuth>) -> Self {
+        self.set_client_auth(auth);
         self
     }
 

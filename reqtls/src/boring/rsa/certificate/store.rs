@@ -1,93 +1,68 @@
 use crate::boring::rsa::bindings::*;
-use crate::boring::BoringResExt;
 use crate::error::RlsResult;
 use crate::{Certificate, RlsError, Url};
+#[cfg(feature = "log")]
+use log::{debug, error};
 use std::ffi::CStr;
 use std::io::{Read, Write};
 use std::net::TcpStream;
+use std::os::raw::{c_int, c_void};
+use std::ptr::null_mut;
 use std::sync::LazyLock;
-#[cfg(feature = "log")]
-use log::{debug, error};
-use crate::ffi::CPointer;
 
-pub static ROOT_STORES: LazyLock<CertStore> = LazyLock::new(|| {
-    let certs = Certificate::from_pem(include_bytes!("../../../../roots")).unwrap();
-    let mut store = CertStore::empty().unwrap();
-    store.extend_certs(certs).unwrap();
-    store
-});
+pub static ROOT_STORES: LazyLock<CertStore> = LazyLock::new(CertStore::from_system);
 
 
+unsafe extern "C" {
+    fn CertStore_from_system(store: *mut CertStore);
+    fn CertStore_verify_cert(
+        store: *const CertStore,
+        certs: *const Certificate,
+        certs_count: usize,
+        ext_cas: *const Certificate,
+        ext_cas_count: usize,
+    ) -> c_int;
+}
+
+#[repr(C)]
 pub struct CertStore {
-    store_ptr: CPointer<X509_STORE>,
-    // Save the pointer.
-    stores: Vec<Certificate>,
+    inner: *mut c_void,
 }
 
 impl CertStore {
-    pub fn empty() -> RlsResult<CertStore> {
-        let store_ptr = CPointer::new_checked(unsafe { X509_STORE_new() }, RlsError::X509StoreNewError)?;
-        Ok(CertStore {
-            store_ptr,
-            stores: vec![],
-        })
+    pub fn from_system() -> CertStore {
+        let mut store = CertStore {
+            inner: null_mut()
+        };
+        unsafe { CertStore_from_system(&mut store); }
+        store
     }
-
-    pub fn add_cert(&self, cert: &Certificate) -> RlsResult<()> {
-        unsafe { X509_STORE_add_cert(self.store_ptr.as_mut_ptr(), cert.x509().as_mut_ptr()) }.ok(RlsError::X509StoreAddError)?;
-        Ok(())
-    }
-
-    pub fn extend_certs(&mut self, certs: Vec<Certificate>) -> RlsResult<()> {
-        for cert in certs {
-            self.add_cert(&cert)?;
-            self.stores.push(cert);
-        }
-        Ok(())
-    }
-
-    pub fn pointer(&self) -> &CPointer<X509_STORE> { &self.store_ptr }
 
     pub fn verify_cert(&self, certs: &mut Vec<Certificate>, ext_cas: &[Certificate], sni: &str) -> RlsResult<()> {
         #[cfg(feature = "log")]
         debug!("[Verify] chain_certs={}; ext_cas={}; sni={}", certs.len(), ext_cas.len(), sni);
-        let stack = CPointer::new_checked(unsafe { sk_new_null() }, RlsError::SkNewError)?;
-        for ext_ca in ext_cas {
-            self.add_cert(ext_ca)?;
-        }
-        for cert in &certs[1..] {
-            let len = unsafe { sk_push(stack.as_mut_ptr(), cert.x509().as_mut_ptr() as _) };
-            if len == 0 { return Err(RlsError::SkPushError); }
-        }
-        let ctx = CPointer::new_checked(unsafe { X509_STORE_CTX_new() }, RlsError::X509StoreCtxNewError)?;
-        unsafe {
-            X509_STORE_CTX_init(
-                ctx.as_mut_ptr(),
-                self.store_ptr.as_mut_ptr(),
-                certs[0].x509().as_mut_ptr(),
-                stack.as_mut_ptr() as _,
-            )
-        }.ok(RlsError::X509StoreCtxInitError)?;
-        let ret = unsafe { X509_verify_cert(ctx.as_mut_ptr()) };
+        debug_assert!(!self.inner.is_null());
+        let ret = unsafe { CertStore_verify_cert(self, certs.as_ptr(), certs.len(), ext_cas.as_ptr(), ext_cas.len()) };
         if ret != 1 {
-            let err = unsafe { X509_STORE_CTX_get_error(ctx.as_ptr()) };
-            if err == X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT || err == X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY {
-                let aia = certs.last().ok_or("cert empty")?.get_aia().or(Err(RlsError::IssuerUnknown))?;
-                if aia.is_empty() { return Err(RlsError::IssuerUnknown); }
-                for uri in aia {
-                    let cert = download_cert(uri)?;
+            if ret == X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT || ret == X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY {
+                let mut aia = certs.last().ok_or("cert empty")?.aia()?;
+                while let Some(url) = aia.next() {
+                    let cert = download_cert(url)?;
                     certs.push(cert);
                 }
                 return self.verify_cert(certs, ext_cas, sni);
             }
-            let msg_prt = unsafe { X509_verify_cert_error_string(err as _) };
+            let msg = unsafe { CStr::from_ptr(X509_verify_cert_error_string(ret as _)) };
             #[cfg(feature = "log")]
-            error!("[Verify] Verify failed: {}",unsafe{CStr::from_ptr(msg_prt).to_str()?});
-            return Err(RlsError::from(unsafe { CStr::from_ptr(msg_prt) }.to_bytes()));
+            error!("[Verify] Verify failed: {}", msg.to_str()?);
+            return Err(RlsError::from(msg.to_bytes()));
         };
-        certs[0].verify_sni(sni)
+        Ok(certs[0].verify_sni(sni)?)
     }
 }
+
+unsafe impl Sync for CertStore {}
+unsafe impl Send for CertStore {}
 
 
 pub fn download_cert(url: impl AsRef<str>) -> RlsResult<Certificate> {
@@ -114,5 +89,5 @@ pub fn download_cert(url: impl AsRef<str>) -> RlsResult<Certificate> {
             }
         } else if res.len() >= context_len { break; }
     }
-    Certificate::from_der(&res)
+    Ok(Certificate::from_der(&res)?)
 }

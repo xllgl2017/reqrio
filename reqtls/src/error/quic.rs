@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt::{Display, Formatter};
 use std::io;
 use std::str::Utf8Error;
-use crate::boring::HashError;
+use crate::boring::DigestError;
 use crate::{BufferError, HandShakeError, RlsError};
 use crate::message::TrpErrKind;
 
@@ -34,9 +34,9 @@ impl From<BufferError> for QUICError {
     }
 }
 
-impl From<HashError> for QUICError {
-    fn from(e: HashError) -> Self {
-        QUICError::Rls(RlsError::HasherError(e))
+impl From<DigestError> for QUICError {
+    fn from(e: DigestError) -> Self {
+        QUICError::Rls(RlsError::DigestError(e))
     }
 }
 

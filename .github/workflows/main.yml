@@ -47,7 +47,7 @@ jobs:
           cache-on-failure: true
       - name: build and test
         run: |
-          cargo test --features aync,serde,staticlink,quic,reqtls/cert_signer
+          cargo test --features async,serde,staticlink,quic,reqtls/cert_signer
 #          cargo build --package reqrio --features export,staticlink,quic,reqtls/cert_signer
 #      - name: Copy dylib to bindings
 #        run: cp target/${{ matrix.outdir }}/${{ matrix.file }} bindings/python/reqrio/

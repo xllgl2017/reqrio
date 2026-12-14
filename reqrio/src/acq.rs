@@ -19,9 +19,8 @@ pub struct AcReq {
     verify: bool,
     auto_redirect: bool,
     redirect_times: i32,
-    certs: Vec<Certificate>,
-    key: RsaKey,
-    ca_certs: Vec<Certificate>,
+    ech: bool,
+    client_auth: Arc<CertAuth>,
     alpn: ALPN,
     key_log: Option<Arc<String>>,
     url: Url,
@@ -43,9 +42,8 @@ impl Default for AcReq {
             verify: true,
             auto_redirect: true,
             redirect_times: i32::MAX,
-            certs: vec![],
-            key: RsaKey::none(),
-            ca_certs: vec![],
+            ech: false,
+            client_auth: Arc::new(CertAuth::default()),
             alpn: ALPN::HTTP20,
             key_log: None,
             url: Default::default(),
@@ -221,10 +219,10 @@ impl AcReq {
                 alpn: &self.alpn,
                 sni: url.unwrap_or(&self.url).sni(),
                 fingerprint: self.fingerprint.tls(),
-                client_cert: &mut self.certs,
-                cert_key: &self.key,
+                client_cert: &self.client_auth.cert,
+                cert_key: &self.client_auth.key,
                 verify: self.verify,
-                ca_certs: &mut self.ca_certs,
+                ca_certs: &self.client_auth.ca,
                 key_log: self.key_log.clone(),
                 session: self.tls_session.take(),
                 version: self.version,
@@ -344,6 +342,10 @@ impl ReqExt for AcReq {
         self.key_log = Some(Arc::new(path.into()));
     }
 
+    fn set_ech(&mut self, ech: bool) {
+        self.ech = ech;
+    }
+
     fn set_alpn(&mut self, alpn: ALPN) {
         self.alpn = alpn;
     }
@@ -352,10 +354,8 @@ impl ReqExt for AcReq {
         self.version = version;
     }
 
-    fn set_mtls(&mut self, certs: Vec<Certificate>, key: RsaKey, ca: Option<Vec<Certificate>>) {
-        self.certs = certs;
-        self.key = key;
-        self.ca_certs = ca.unwrap_or(vec![]);
+    fn set_client_auth(&mut self, auth: Arc<CertAuth>) {
+        self.client_auth = auth;
     }
 
     fn set_tls_session(&mut self, tls_session: Option<TlsSession>) {

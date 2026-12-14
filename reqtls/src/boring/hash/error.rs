@@ -2,24 +2,27 @@ use std::error::Error;
 use std::fmt::Display;
 
 #[derive(Debug)]
-pub enum HashError {
+pub enum DigestError {
     MustInitFirst,
     InitHasherError,
     InitDigestError,
     DigestUpdateError,
     DigestFinalError,
+    DigestSignError,
+    DigestVerifyError,
     HmacCtxNull,
     HmacInitError,
     HmacUpdateError,
     HmacFinalizeError,
     HmacHashError,
     HasherNoSecret,
+    HasherCloneFail,
 }
 
-impl Display for HashError {
+impl Display for DigestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self)
     }
 }
 
-impl Error for HashError {}
+impl Error for DigestError {}

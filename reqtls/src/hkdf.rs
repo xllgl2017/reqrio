@@ -1,8 +1,7 @@
-use crate::hash::HashError;
+use crate::hash::DigestError;
 use crate::{HashType, Hmac};
 use std::borrow::Cow;
 
-#[allow(dead_code)]
 pub struct Hkdf<'a> {
     hash: HashType,
     prk: Cow<'a, [u8]>,
@@ -10,12 +9,18 @@ pub struct Hkdf<'a> {
 
 
 impl<'a> Hkdf<'a> {
-    pub fn new(salt: &[u8], ikm: &[u8], hash: HashType) -> Result<Hkdf<'a>, HashError> {
-        let prk = match salt.is_empty() {
-            true => Hkdf::extract(hash, &vec![0; hash.hash_size()], ikm)?,
-            false => Hkdf::extract(hash, salt, ikm)?
+    pub fn new(salt: &[u8], ikm: &[u8], hash: HashType) -> Result<Hkdf<'a>, DigestError> {
+        let mut hmac = Hkdf::new_extracting(salt, hash)?;
+        hmac.update(ikm)?;
+        Ok(Hkdf::from_prk(hmac.finalize()?, hash))
+    }
+
+    pub fn new_extracting(salt: &[u8], hash: HashType) -> Result<Hmac, DigestError> {
+        let salt = match salt.is_empty() {
+            true => &crate::ZERO[..hash.hash_size()],
+            false => salt
         };
-        Ok(Hkdf::from_prk(prk, hash))
+        Hmac::new(salt, hash)
     }
 
     pub fn from_prk(prk: impl Into<Cow<'a, [u8]>>, hash: HashType) -> Hkdf<'a> {
@@ -25,15 +30,7 @@ impl<'a> Hkdf<'a> {
         }
     }
 
-    pub fn extract(hash: HashType, salt: &[u8], ikm: &[u8]) -> Result<Vec<u8>, HashError> {
-        let mut out = vec![0; hash.hash_size()];
-        let mut hmac = Hmac::new(salt, hash)?;
-        hmac.update(ikm)?;
-        hmac.finalize_extract(&mut out)?;
-        Ok(out)
-    }
-
-    pub fn extend_multi(&mut self, infos: &[&[u8]], out: &mut [u8]) -> Result<(), HashError> {
+    pub fn extend_multi(&mut self, infos: &[&[u8]], out: &mut [u8]) -> Result<(), DigestError> {
         let mut prev = vec![0; self.hash.hash_size()];
         for (i, chunk) in out.chunks_mut(self.hash.hash_size()).enumerate() {
             let mut hmac = Hmac::new(&self.prk, self.hash)?;
@@ -43,17 +40,16 @@ impl<'a> Hkdf<'a> {
             }
             hmac.update([i as u8 + 1])?;
             hmac.finalize_extract(&mut prev)?;
-            chunk.copy_from_slice(&prev.as_slice()[..chunk.len()]);
+            chunk.copy_from_slice(&prev[..chunk.len()]);
         }
         Ok(())
     }
 
-    #[allow(dead_code)]
-    pub fn extend(&mut self, infos: &[u8], out: &mut [u8]) -> Result<(), HashError> {
+    pub fn expand(&mut self, infos: &[u8], out: &mut [u8]) -> Result<(), DigestError> {
         self.extend_multi(&[infos], out)
     }
 
-    pub fn hkdf(&mut self, label: &str, content: &[u8], out: &mut [u8]) -> Result<(), HashError> {
+    pub fn hkdf(&mut self, label: &str, content: &[u8], out: &mut [u8]) -> Result<(), DigestError> {
         let len = out.len() as u16;
         self.extend_multi(&[
             //out len u16
@@ -68,6 +64,13 @@ impl<'a> Hkdf<'a> {
     }
 
     pub fn into_prk(self) -> Cow<'a, [u8]> { self.prk }
+    
+    pub const fn prk(&self)->&[u8]{
+        match &self.prk {
+            Cow::Borrowed(prk) => prk,
+            Cow::Owned(prk) => prk.as_slice(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -80,7 +83,7 @@ mod tests {
         let mut hkdf = Hkdf::new(b"test", b"test", HashType::Sha256).unwrap();
         let mut out = vec![0; 100];
         let info = (0..100).collect::<Vec<u8>>();
-        hkdf.extend(&info, &mut out).unwrap();
+        hkdf.expand(&info, &mut out).unwrap();
         assert_eq!(&out[..6], &[76, 35, 136, 208, 215, 198]);
 
         let secret = (0..32).collect::<Vec<u8>>();
@@ -128,7 +131,7 @@ mod tests {
         assert_eq!(hex::encode(key.send_hp_key(KeyType::Initial, false)), "9f50449e04a0e810283a1e9933adedd2");
 
         let sample = hex::decode("d1b1c98dd7689fb8ec11d242b123dc9b").unwrap();
-        let cipher = Cipher::aes_128_ecb().with_secret_key(key.send_hp_key(KeyType::Initial, false), None);
+        let mut cipher = Cipher::aes_128_ecb().with_secret_key(key.send_hp_key(KeyType::Initial, false), None);
         let mask = cipher.encrypt(sample).unwrap()[..5].to_owned();
         assert_eq!(hex::encode(&mask), "437b9aec36");
 

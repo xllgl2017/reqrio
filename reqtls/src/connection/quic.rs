@@ -44,11 +44,11 @@ impl QUICConnection {
     pub fn make_initial_cipher(&mut self, force: bool) -> RlsResult<()> {
         if !self.conn.decryptor.is_null() && !self.conn.encryptor.is_null() & !force { return Ok(()); }
         // Clear existing handshake bytes.
-        self.conn.session_bytes.clear();
-        if !force { self.conn.derived.init(KeyType::Initial, &CipherSuite::TLS_AES_128_GCM_SHA256); }
+        self.conn.transcript.session_bytes.clear();
+        if !force { self.conn.transcript.derived.init(KeyType::Initial, &CipherSuite::TLS_AES_128_GCM_SHA256); }
         #[cfg(all(debug_assertions, feature = "log"))]
         trace!("[QUIC] MakeCipher dcid={:?}; force: {}", self.dcid, force);
-        self.conn.derived.make_initial_quic_secret(self.dcid.as_ref())?;
+        self.conn.transcript.derived.make_initial_quic_secret(self.dcid.as_ref())?;
         self.conn.derived_key_cipher(KeyType::Initial)?;
         self.make_sample_cipher(KeyType::Initial)?;
         Ok(())
@@ -60,9 +60,9 @@ impl QUICConnection {
         let cipher = self.get_cipher(self.conn.suite.aead());
         self.send_sample = Cipher::new(cipher);
         self.recv_sample = Cipher::new(cipher);
-        let shk = self.conn.derived.key_block().send_hp_key(typ, self.conn.server);
+        let shk = self.conn.transcript.derived.key_block().send_hp_key(typ, self.conn.server);
         self.send_sample.set_secret_key(shk, None);
-        let rhk = self.conn.derived.key_block().recv_hp_key(typ, self.conn.server);
+        let rhk = self.conn.transcript.derived.key_block().recv_hp_key(typ, self.conn.server);
         self.recv_sample.set_secret_key(rhk, None);
         self.current = typ;
         Ok(())
@@ -82,10 +82,10 @@ impl QUICConnection {
         let suite = suite.unwrap_or(self.conn.suite);
         println!("{:?}>>{:?}; suite={:?}", self.current, typ, suite);
         self.recv_sample = Cipher::new(self.get_cipher(suite.aead()));
-        let rhk = self.conn.derived.key_block().recv_hp_key(typ, self.conn.server);
+        let rhk = self.conn.transcript.derived.key_block().recv_hp_key(typ, self.conn.server);
         self.recv_sample.set_secret_key(rhk, None);
-        let rk = self.conn.derived.key_block().recv_key(typ, self.conn.server);
-        let ri = self.conn.derived.key_block().recv_iv(typ, self.conn.server);
+        let rk = self.conn.transcript.derived.key_block().recv_key(typ, self.conn.server);
+        let ri = self.conn.transcript.derived.key_block().recv_iv(typ, self.conn.server);
         self.conn.decryptor.init_aead(*suite.aead(), AeadDir::Open, rk, ri)?;
         self.current = typ;
         Ok(())
@@ -180,6 +180,12 @@ impl QUICConnection {
 
         self.seq += 1;
         Ok(())
+    }
+
+    pub fn retry(&mut self, packet: &QUICPacket) {
+        self.token = packet.token().to_vec();
+        self.dcid = packet.sc_id().to_vec();
+        self.conn.transcript.inner_hello.reset();
     }
 
     pub const fn tls_conn(&mut self) -> &mut Connection {

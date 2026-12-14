@@ -18,3 +18,6 @@ builtin.dat
 cad2d041.dat
 cd943d9b.dat
 reqrio/tests/vip_finger.rs
+reqrio/tests/ech.rs
+reqrio/examples/gen_roots.rs
+reqtls/tests/

@@ -1,18 +1,19 @@
-use crate::boring::bindings::*;
-use crate::boring::BoringResExt;
-use crate::error::RlsResult;
-use crate::ffi::CPointer;
-use crate::RlsError;
-use bindings::*;
-use std::ptr::null_mut;
-pub use key::RsaKey;
-pub use padding::RsaPadding;
-
 pub mod certificate;
 #[allow(dead_code)]
 pub(crate) mod bindings;
 mod key;
 mod padding;
+
+use crate::RlsError;
+use crate::boring::BoringResExt;
+use crate::boring::bindings::*;
+use crate::error::RlsResult;
+use crate::ffi::CPointer;
+use bindings::*;
+use std::ptr::null_mut;
+pub use key::RsaKey;
+pub use padding::RsaPadding;
+
 
 pub struct RsaCipher {
     ctx: CPointer<EVP_PKEY_CTX>,
