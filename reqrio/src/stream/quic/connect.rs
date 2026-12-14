@@ -69,10 +69,10 @@ impl<'a, S> QUICConnect<'a, S> {
         self.state.packet_offsets.clear();
         self.state.current = PacketType::Initial;
         // self.state.tls_write_buffer.reset();
-        self.state.conn.make_initial_cipher(true)?;
-        self.state.tls_write_buffer.reset_offset(5..self.hello_len);
-        // self.build_client_hello(true)
-        Ok(())
+        // self.state.conn.make_initial_cipher(true)?;
+        // self.state.tls_write_buffer.reset_offset(5..self.hello_len);
+        self.build_client_hello(true)
+        // Ok(())
     }
 
     fn handshake_finish(&mut self) -> Result<QUICStream<S>, QUICError> {

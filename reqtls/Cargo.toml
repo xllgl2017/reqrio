@@ -1,6 +1,6 @@
 [package]
 name = "reqtls"
-version = "0.4.2"
+version = "0.5.0-alpha1"
 edition = "2024"
 readme = "README.md"
 description = "A tls lib"

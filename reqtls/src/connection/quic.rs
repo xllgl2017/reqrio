@@ -1,4 +1,3 @@
-use std::mem;
 use crate::boring::AeadDir;
 use crate::buffer::{TlsDecodeBuffer};
 use crate::error::RlsResult;

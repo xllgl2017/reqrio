@@ -284,7 +284,7 @@ impl<S> DNSStream<S> {
 
 impl DNSStream<std::net::UdpSocket> {
     fn read(&mut self) -> io::Result<usize> {
-        for _ in 0..3 {
+        for _ in 0..10 {
             match self.socket.recv(&mut self.read_buf) {
                 Ok(len) => return Ok(len),
                 Err(e) => match e.kind() {
@@ -316,7 +316,7 @@ impl DNSStream<std::net::UdpSocket> {
 #[cfg(feature = "async")]
 impl DNSStream<tokio::net::UdpSocket> {
     async fn read(&mut self) -> io::Result<usize> {
-        for _ in 0..3 {
+        for _ in 0..10 {
             let task = self.socket.recv(&mut self.read_buf);
             let timeout = tokio::time::timeout(Duration::from_millis(50), task).await;
             match timeout {
