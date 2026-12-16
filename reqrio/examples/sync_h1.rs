@@ -740,15 +740,17 @@ e6O4hgETD4leh/fF3d2YHWkruowUl6LGU98v3ng493UHWvFaGKa/qMtgZnOyDUQG
 wXRfhVbhDZL5Y8lLRpZKbzXzdcRvY/lJBWokI3v4TcsXZolg7/c6LgFzjWUrYUB6
 ktXcqarSN/gHxII7W+dxYhxmQyONvQtZcExyEazBLXX9bVowmPO4L/o8DPBiwgF3
 AK12AtNLEHaCyYfQEe4oNtAP").unwrap()).unwrap();
+    println!("{}", auth.ca.first().unwrap().as_der().unwrap().len());
     let mut req = ScReq::new()
-        .with_alpn(ALPN::HTTP20)
-        .with_verify(true)
+        .with_alpn(ALPN::HTTP30)
+        .with_verify(false)
         .with_timeout(Timeout::new_same(60000, 1))
-        .with_key_log("2.log")
+        // .with_key_log("2.log")
         .with_ech(false)
         .with_auto_redirect(false)
         .with_client_auth(Arc::new(auth))
-        .with_fingerprint(fingerprint)
+        // .with_fingerprint(fingerprint)
+        .with_env_key_log()
         // .with_proxy(proxy)
         // .with_proxy(Proxy::try_from("http://36.150.202.148:10951").unwrap())
         // .with_mtls(certs, key)
@@ -807,11 +809,11 @@ AK12AtNLEHaCyYfQEe4oNtAP").unwrap()).unwrap();
 
     // let res1 = req.get("https://bb.com.br/", None).unwrap();
 
-    let res1 = req.get("https://pqc.pqcrypta.com/", None).unwrap();
-    // let res1 = req.get("https://cn.bing.com", None).unwrap();
+    // let res1 = req.get("https://pqc.pqcrypta.com/", None).unwrap();
+    let res1 = req.get("https://cn.bing.com", None).unwrap();
     // let res1 = req.get("https://bing.com/", None).unwrap();
     // let res1 = req.get("https://crypto.cloudflare.com/", None).unwrap();
-    // let res1=req.get("https://httpbin.org/bytes/65536",None).unwrap();
+    // let res1 = req.get("https://httpbin.org/get", None).unwrap();
     // let session = req.tls_session().cloned();
     // println!("{:#?}", session);
     // req.set_tls_session(session);

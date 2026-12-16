@@ -65,6 +65,29 @@ impl SignatureAlgorithm {
             _ => 0,
         }
     }
+
+    pub const fn max_sign_len(&self) -> usize {
+        match *self {
+            SignatureAlgorithm::RSA_PKCS1_SHA1 |
+            SignatureAlgorithm::RSA_PKCS1_SHA256 |
+            SignatureAlgorithm::RSA_PKCS1_SHA384 |
+            SignatureAlgorithm::RSA_PKCS1_SHA512 |
+            SignatureAlgorithm::RSA_PSS_RSAE_SHA256 |
+            SignatureAlgorithm::RSA_PSS_RSAE_SHA384 |
+            SignatureAlgorithm::RSA_PSS_RSAE_SHA512 |
+            SignatureAlgorithm::RSA_PSS_PSS_SHA256 |
+            SignatureAlgorithm::RSA_PSS_PSS_SHA384 |
+            SignatureAlgorithm::RSA_PSS_PSS_SHA512 => 512,
+            SignatureAlgorithm::ECDSA_SHA1 |
+            SignatureAlgorithm::ECDSA_SECP256R1_SHA256 |
+            SignatureAlgorithm::ECDSA_SECP384R1_SHA384 |
+            SignatureAlgorithm::ECDSA_SECP521R1_SHA512 => 132,
+            SignatureAlgorithm::MLDSA44 => 2420,
+            SignatureAlgorithm::MLDSA65 => 3293,
+            SignatureAlgorithm::MLDSA87 => 4595,
+            _ => unreachable!()
+        }
+    }
 }
 
 impl SignatureAlgorithm {
@@ -319,8 +342,10 @@ mod tests {
         fs::write("1.der", &cert).unwrap();
         let cert = Certificate::from_der(cert).unwrap();
         let mut signer = AlgoSigner::new(cert.pubkey().unwrap().as_slice(), SignatureAlgorithm::RSA_PSS_RSAE_SHA256, 0).unwrap();
-        signer.update(sign_data).unwrap();
-        signer.verify_final(&sign).unwrap();
+        assert!(signer.update(sign_data).is_ok());
+        assert!(signer.verify_final(&sign).is_ok());
+        let mut signer = AlgoSigner::new(cert.pubkey().unwrap().as_slice(), SignatureAlgorithm::RSA_PSS_RSAE_SHA256, 0).unwrap();
+        assert!(signer.verify(&sign_data, &[], &sign).is_ok());
     }
 
     #[test]

@@ -91,6 +91,10 @@ impl Hasher {
         self.hash_type
     }
 
+    pub const fn hash_size(&self) -> usize {
+        self.hash_type.hash_size()
+    }
+
     pub const fn initialed(&self) -> bool {
         !self.ctx.is_null()
     }

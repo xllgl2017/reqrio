@@ -43,6 +43,7 @@ impl ExtensionType {
     pub const CompressionCertificate: ExtensionType = ExtensionType(0x1b);
     pub const SupportedVersions: ExtensionType = ExtensionType(0x2b);
     pub const PskKeyExchangeMode: ExtensionType = ExtensionType(0x2d);
+    pub const CertificateAuthorities: ExtensionType = ExtensionType::new(0x002f);
     pub const PostHandshakeAuth: ExtensionType = ExtensionType(0x31);
     pub const KeyShare: ExtensionType = ExtensionType(0x33);
     pub const RenegotiationInfo: ExtensionType = ExtensionType(0xff01);

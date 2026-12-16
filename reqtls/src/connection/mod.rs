@@ -15,7 +15,6 @@ use crate::ffi::c_struct_free;
 use std::os::raw::{c_int, c_void};
 use std::ptr::null_mut;
 use std::sync::Arc;
-use std::mem;
 use crate::transcript::Transcript;
 
 unsafe extern "C" {
@@ -59,7 +58,7 @@ pub struct Connection {
     version: Version,
     verify: bool,
     server: bool,
-    mtls_hash: SignatureAlgorithm,
+    pub(crate) mtls_hash: SignatureAlgorithm,
     secrets_count: usize,
     secrets: *mut c_void,
     alpn: ALPN,
@@ -69,7 +68,7 @@ pub struct Connection {
     exchange_pub_key: Buf<'static>,
     certificates: Vec<Certificate>,
     root_stores: &'static CertStore,
-    sign_context: &'static [u8],
+    pub(crate) sign_context: &'static [u8],
 }
 impl Default for Connection {
     fn default() -> Self {
@@ -135,9 +134,9 @@ impl Connection {
         self
     }
 
-    pub fn set_by_server_hello(&mut self, server_hello: &ServerHello, version: Version) -> RlsResult<bool> {
+    pub fn set_by_server_hello(&mut self, server_hello: &ServerHello) -> RlsResult<bool> {
         self.suite = CipherSuite::find(server_hello.cipher_suite).ok_or(HandShakeError::UnknownCipherSuite(server_hello.cipher_suite))?;
-        self.version = version;
+        self.version = *self.suite.version;
         self.transcript.init(self.suite)?;
 
         let hrr = server_hello.random() == Transcript::HRR_MAGIC;
@@ -158,7 +157,7 @@ impl Connection {
             if share_secret.is_empty() { return Err(HandShakeError::InvalidShareSecret.into()); }
             self.transcript.derived.make_handshake_traffic_secret(share_secret, self.transcript.session.current_hash()?)?;
             #[cfg(feature = "log")]
-            info!("[ParsedServerHello] KeyShare={:?}",self.named_curve);
+            info!("[ParsedServerHello] KeyShare={:?} | EchAccept={}",self.named_curve, self.transcript.derived.ech_accepted);
             self.derived_key_cipher(KeyType::Handshake)?;
         }
         Ok(false)
@@ -168,7 +167,7 @@ impl Connection {
         let aead = *self.suite.aead();
         #[cfg(feature = "log")]
         trace!("[DerivedCipher] type={:?}; cipher={:?}; mac={:?}; veriosn={:?}",
-            typ,aead,self.suite.mac_hash(),self.version);
+            typ, aead, self.suite.mac_hash(), self.version);
         let key = self.transcript.derived.make_cipher_key(&self.version, typ)?;
         let sk = key.send_key(typ, self.server);
         self.encryptor.init_aead(aead, AeadDir::Seal, sk, key.send_iv(typ, self.server))?;
@@ -259,27 +258,27 @@ impl Connection {
         Ok(())
     }
 
-    pub fn set_by_cert_req(&mut self, req: CertificateRequest, cert: Option<&Certificate>) -> RlsResult<()> {
-        if let Some(cert) = cert {
-            for hash in req.into_hashes() {
-                match (hash, cert.cert_type()) {
-                    (SignatureAlgorithm::RSA_PSS_RSAE_SHA256, CertType::RSA) => self.mtls_hash = hash,
-                    (SignatureAlgorithm::RSA_PSS_RSAE_SHA384, CertType::RSA) => self.mtls_hash = hash,
-                    (SignatureAlgorithm::RSA_PSS_RSAE_SHA512, CertType::RSA) => self.mtls_hash = hash,
-                    (SignatureAlgorithm::ECDSA_SECP256R1_SHA256, CertType::ECDSA) => self.mtls_hash = hash,
-                    (SignatureAlgorithm::ECDSA_SECP384R1_SHA384, CertType::ECDSA) => self.mtls_hash = hash,
-                    (SignatureAlgorithm::ECDSA_SECP521R1_SHA512, CertType::ECDSA) => self.mtls_hash = hash,
-                    (SignatureAlgorithm::RSA_PKCS1_SHA1, CertType::RSA) => self.mtls_hash = hash,
-                    (SignatureAlgorithm::RSA_PKCS1_SHA256, CertType::RSA) => self.mtls_hash = hash,
-                    (SignatureAlgorithm::RSA_PKCS1_SHA384, CertType::RSA) => self.mtls_hash = hash,
-                    (SignatureAlgorithm::RSA_PKCS1_SHA512, CertType::RSA) => self.mtls_hash = hash,
-                    _ => continue,
-                }
-                break;
-            }
-        } else { self.mtls_hash = SignatureAlgorithm::RSA_PKCS1_SHA1 }
-        Ok(())
-    }
+    // pub fn set_by_cert_req(&mut self, req: CertificateRequest, cert: Option<&Certificate>) -> RlsResult<()> {
+    //     if let Some(cert) = cert {
+    //         for hash in req.into_hashes() {
+    //             match (hash, cert.cert_type()) {
+    //                 (SignatureAlgorithm::RSA_PSS_RSAE_SHA256, CertType::RSA) => self.mtls_hash = hash,
+    //                 (SignatureAlgorithm::RSA_PSS_RSAE_SHA384, CertType::RSA) => self.mtls_hash = hash,
+    //                 (SignatureAlgorithm::RSA_PSS_RSAE_SHA512, CertType::RSA) => self.mtls_hash = hash,
+    //                 (SignatureAlgorithm::ECDSA_SECP256R1_SHA256, CertType::ECDSA) => self.mtls_hash = hash,
+    //                 (SignatureAlgorithm::ECDSA_SECP384R1_SHA384, CertType::ECDSA) => self.mtls_hash = hash,
+    //                 (SignatureAlgorithm::ECDSA_SECP521R1_SHA512, CertType::ECDSA) => self.mtls_hash = hash,
+    //                 (SignatureAlgorithm::RSA_PKCS1_SHA1, CertType::RSA) => self.mtls_hash = hash,
+    //                 (SignatureAlgorithm::RSA_PKCS1_SHA256, CertType::RSA) => self.mtls_hash = hash,
+    //                 (SignatureAlgorithm::RSA_PKCS1_SHA384, CertType::RSA) => self.mtls_hash = hash,
+    //                 (SignatureAlgorithm::RSA_PKCS1_SHA512, CertType::RSA) => self.mtls_hash = hash,
+    //                 _ => continue,
+    //             }
+    //             break;
+    //         }
+    //     } else { self.mtls_hash = SignatureAlgorithm::RSA_PKCS1_SHA1 }
+    //     Ok(())
+    // }
 
     pub fn set_by_server_exchange_key(&mut self, server_key: ServerKeyExchange) -> RlsResult<()> {
         self.sig_alg = server_key.hellman_param().signature_algorithm();
@@ -435,7 +434,10 @@ impl Connection {
 
                 self.update_session(HandshakeType::CertificateVerify, writer.slice_at(start))?;
                 let start = writer.end();
-                let finish = self.transcript.derived.make_finish(Version::TLS_1_3, true, self.transcript.session.current_hash()?)?;
+                let mut finish = vec![0; self.suite.hash().hash_size() + 4];
+                let session_hash = self.transcript.session.current_hash()?;
+                let len=self.transcript.derived.make_finish(Version::TLS_1_3, true, session_hash, &mut finish)?;
+                finish.truncate(len);
                 writer.write_slice(finish.as_slice())?;
                 self.update_session(HandshakeType::Finish, writer.slice_at(start))?;
             }
@@ -444,27 +446,21 @@ impl Connection {
         Ok(())
     }
 
-    ///#### TLS record structure: 5-byte header
-    /// * aes-gcm: payload (8-byte explicit + 16-byte payload + 16-byte tag)
-    /// * chacha20_poly1305: payload (16-byte payload + 16-byte tag)
     pub fn make_finish_message(&mut self, buffer: &mut [u8], server: bool) -> RlsResult<usize> {
         let session_hash = self.transcript.session.current_hash()?;
-        let finish = self.transcript.derived.make_finish(self.version, server, session_hash)?;
-        if self.version == Version::TLS_1_3 { self.transcript.derived.make_application_traffic_secret(session_hash)?; }
-        self.update_session(HandshakeType::Finish, &finish)?;
-        if self.transcript.derived.quic {
-            buffer[..finish.len()].copy_from_slice(finish.as_slice());
-            Ok(finish.len())
-        } else {
-            self.make_message(RecordType::HandShake, &finish, buffer)
-        }
+        let len = self.transcript.derived.make_finish(self.version, server, session_hash, buffer)?;
+        // if self.version == Version::TLS_1_3 { self.transcript.derived.make_application_traffic_secret(session_hash)?; }
+        self.update_session(HandshakeType::Finish, &buffer[..len])?;
+        Ok(len)
     }
 
     pub fn verify_finish(&mut self, data: &[u8], server: bool) -> RlsResult<()> {
         let session_hash = self.transcript.session.current_hash()?;
         if self.verify {
-            let out = self.transcript.derived.make_finish(self.version, server, session_hash)?;
-            if data != out { return Err(HandShakeError::VerifyFinishedFail.into()); }
+            let mut finish = vec![0; self.suite.hash().hash_size() + 4];
+            let len = self.transcript.derived.make_finish(self.version, server, session_hash, &mut finish)?;
+            finish.truncate(len);
+            if data != finish { return Err(HandShakeError::VerifyFinishedFail.into()); }
         }
         if self.server && self.version == Version::TLS_1_3 { self.transcript.derived.make_application_traffic_secret(session_hash)?; }
         self.update_session(HandshakeType::Finish, data)?;
@@ -479,7 +475,10 @@ impl Connection {
         self.decryptor.seq += 1;
         Ok(len)
     }
-    //
+
+    ///#### TLS record structure: 5-byte header
+    /// * aes-gcm: payload (8-byte explicit + 16-byte payload + 16-byte tag)
+    /// * chacha20_poly1305: payload (16-byte payload + 16-byte tag)
     pub fn make_message(&mut self, rt: RecordType, origin: &[u8], out: &mut [u8]) -> RlsResult<usize> {
         if out.len() < 5 + origin.len() {
             return Err(BufferError::CapacityTooSmall {
@@ -511,17 +510,17 @@ impl Connection {
     pub fn cipher_suite(&self) -> &'static CipherSuite { self.suite }
     pub fn session(&self) -> &TlsSession { &self.transcript.derived.session }
     pub fn server(&self) -> bool { self.server }
-    pub fn handle_mtls_client(&mut self, writer: &mut Writer, pri_key_der: &[u8]) -> RlsResult<()> {
-        let mut cert_verify = CertificateVerify::default();
-        cert_verify.set_hash(self.mtls_hash);
-        let sign = AlgoSigner::sign(pri_key_der, self.mtls_hash, &mem::take(&mut self.transcript.session_bytes))?;
-        cert_verify.set_sign(Buf::Vec(sign));
-        writer.write_u8(RecordType::HandShake.into_inner())?;
-        writer.write_u16(self.version.inner())?;
-        writer.write_u16(cert_verify.len() as u16)?;
-        cert_verify.write_to(writer)?;
-        Ok(())
-    }
+    // pub fn handle_mtls_client(&mut self, writer: &mut Writer, pri_key_der: &[u8]) -> RlsResult<()> {
+    //     let mut cert_verify = CertificateVerify::default();
+    //     cert_verify.set_hash(self.mtls_hash);
+    //     let sign = AlgoSigner::sign(pri_key_der, self.mtls_hash, &mem::take(&mut self.transcript.session_bytes))?;
+    //     cert_verify.set_sign(Buf::Vec(sign));
+    //     writer.write_u8(RecordType::HandShake.into_inner())?;
+    //     writer.write_u16(self.version.inner())?;
+    //     writer.write_u16(cert_verify.len() as u16)?;
+    //     cert_verify.write_to(writer)?;
+    //     Ok(())
+    // }
 
     pub fn named_curve(&self) -> NamedCurve { self.named_curve }
 
@@ -605,7 +604,7 @@ mod tests {
 
     #[test]
     fn test_conn_struct() {
-        assert_eq!(size_of::<Connection>(), 1608);
+        assert_eq!(size_of::<Connection>(), 1624);
         assert_eq!(align_of::<Connection>(), 8);
         assert_eq!(mem::offset_of!(Connection, decryptor), 0);
         assert_eq!(mem::offset_of!(Connection, encryptor), 184);

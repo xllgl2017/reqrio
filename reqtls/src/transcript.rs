@@ -60,7 +60,6 @@ impl Transcript {
             debug_assert_ne!(self.hello_retry_offset, 0);
             let hello_retry = &self.session_bytes[self.hello_retry_offset..];
             let pos = hello_retry.windows(4).position(|w| w == Self::ECH_EXTEND);
-            println!("{:?} {:?}", pos, hello_retry);
             let Some(mut pos) = pos else { return Ok(false); };
             pos += 4;
             hasher.update(&hello_retry[..pos])?;
@@ -102,14 +101,12 @@ impl Transcript {
         if !self.session.initialed() {
             self.session.init(suite.hash())?;
             self.session.update(&self.session_bytes[..pos])?;
-            // self.session.update(self.session_bytes.as_slice())?;
         }
         if !self.ech.initialed() { self.ech.init(suite.hash())?; }
         self.update_inner(true)?;
         if hrr {
             self.complete_message_hash(true)?;
             self.derived.ech_accepted = self.compare_ech_conf(true)?;
-            println!("hrr_ech:{}, {:?}", self.derived.ech_accepted, &self.session_bytes[self.hello_retry_offset..]);
             if self.derived.ech_accepted {
                 self.ech.update(&self.session_bytes[self.hello_retry_offset..])?;
                 drop(mem::replace(&mut self.session, self.ech.try_clone()?));
@@ -120,7 +117,6 @@ impl Transcript {
         } else {
             self.derived.init(KeyType::Handshake, suite);
             self.derived.ech_accepted = self.compare_ech_conf(false)?;
-            println!("ech:{} {:?}", self.derived.ech_accepted, &self.session_bytes[self.server_hello_offset..]);
             if self.derived.ech_accepted {
                 self.ech.update(&self.session_bytes[self.server_hello_offset..])?;
                 drop(mem::replace(&mut self.session, self.ech.try_clone()?));
@@ -132,6 +128,7 @@ impl Transcript {
     }
 
     pub fn update_session(&mut self, typ: HandshakeType, data: &[u8]) -> Result<(), DigestError> {
+        println!("{:?} {:?}", typ, data);
         // println!("{} {} {} {:?}", self.mtls_enable, self.derived.ech_accepted, !self.session.initialed(), typ);
         if self.mtls_enable || self.derived.ech_accepted || !self.session.initialed() {
             match typ {

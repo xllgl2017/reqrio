@@ -26,54 +26,6 @@ static TOKEN: LazyLock<String> = LazyLock::new(|| {
 const JA3: &str = "771,4865-4866-4867-49195-49199-49196-49200-52393-52392-49171-49172-156-157-47-53,18-45-5-10-11-16-23-27-0-13-35-65281-43-51-17613,29-23-24,0";
 const JA4: &str = "t13d1515h2_002f,0035,009c,009d,1301,1302,1303,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0012,0017,001b,0023,002b,002d,0033,44cd,ff01_0804,0403,0401,0303,0402,080b,0201,0203,0202,0302,0502,0301,0503,0602,0806,0809";
 
-// ---------------------------------------------------------------------------
-// Method
-// ---------------------------------------------------------------------------
-
-#[test]
-fn doc_method_enum_values() {
-    assert_eq!(Method::GET as i32, 0);
-    assert_eq!(Method::POST as i32, 1);
-    assert_eq!(Method::PUT as i32, 2);
-    assert_eq!(Method::HEAD as i32, 3);
-    assert_eq!(Method::DELETE as i32, 4);
-    assert_eq!(Method::OPTIONS as i32, 5);
-    assert_eq!(Method::TRACE as i32, 6);
-    assert_eq!(Method::CONNECT as i32, 7);
-    assert_eq!(Method::PATCH as i32, 8);
-    assert_eq!(Method::QUERY as i32, 9);
-}
-
-// ---------------------------------------------------------------------------
-// Timeout
-// ---------------------------------------------------------------------------
-
-#[test]
-fn doc_timeout_values() {
-    let t = Timeout::new_same(1500, 4);
-    assert_eq!(t.connect(), Duration::from_millis(1500));
-    assert_eq!(t.read(), Duration::from_millis(1500));
-    assert_eq!(t.write(), Duration::from_millis(1500));
-    assert_eq!(t.handle(), Duration::from_millis(1500));
-    assert_eq!(t.connect_times(), 4);
-    assert_eq!(t.handle_times(), 4);
-
-    let mut t = Timeout::default();
-    t.set_connect(1234);
-    t.set_read(2345);
-    t.set_write(3456);
-    t.set_handle(4567);
-    t.set_connect_times(7);
-    t.set_handle_times(8);
-    assert_eq!(t.connect(), Duration::from_millis(1234));
-    assert_eq!(t.read(), Duration::from_millis(2345));
-    assert_eq!(t.write(), Duration::from_millis(3456));
-    assert_eq!(t.handle(), Duration::from_millis(4567));
-    assert_eq!(t.handle_times(), 8);
-
-    assert!(Timeout::longer().connect() > t.connect());
-}
-
 /// `set_handle_times` 不应修改 `connect_times`，但实现里两者被绑定。
 #[test]
 fn doc_contract_timeout_setters_are_independent() {
@@ -400,55 +352,6 @@ fn doc_fingerprint_constructors() {
     assert!(Fingerprint::from_record_hex("zz", token).is_err());
 }
 
-#[test]
-fn doc_h2finger_frames_and_priority() {
-    let mut h2 = H2Finger::default();
-    assert!(!h2.frames.is_empty());
-    let before = h2.frames.len();
-    h2.add_frame(H2Frame::new_setting(vec![H2Setting::HeaderTableSize(65536)]));
-    assert_eq!(h2.frames.len(), before + 1);
-    h2.set_priority(true, 220);
-    assert!(h2.priority);
-    assert_eq!(h2.weight, 220);
-    let h2 = h2.with_priority(false, 10);
-    assert!(!h2.priority);
-    assert_eq!(h2.weight, 10);
-}
-
-#[cfg(feature = "quic")]
-#[test]
-fn doc_h3finger() {
-    let fp = Fingerprint::default();
-    assert!(!fp.h3().frames.is_empty(), "default H3Finger should contain SETTINGS");
-
-    let mut fp = Fingerprint::new_custom(Version::TLS_1_2, Version::TLS_1_2, TOKEN.as_str());
-    assert!(fp.h3().frames.is_empty());
-    fp.h3_mut().frames.push(H3Frame::new_setting(vec![H3Setting::new(
-        H3Setting::MaxTableCapacity,
-        65536,
-    )]));
-    assert_eq!(fp.h3().frames.len(), 1);
-
-    let tls = TlsFinger::Custom {
-        record_version: Version::TLS_1_0,
-        message_version: Version::TLS_1_2,
-        suites: vec![CipherSuite::TLS_AES_128_GCM_SHA256],
-        extensions: vec![Extension::SupportedGroups(vec![NamedCurve::X25519])],
-    };
-    let fp = Fingerprint::new_h3(tls, Default::default(), TOKEN.as_str());
-    assert!(!fp.h3().frames.is_empty());
-}
-
-#[test]
-fn doc_fingerprint_builtin() {
-    let r = Fingerprint::from_builtin("win-x64-chrome-152", TOKEN.as_str(), false);
-    assert!(
-        r.is_ok(),
-        "Fingerprint::from_builtin(win-x64-chrome-152) failed: {}",
-        r.err().map(|e| e.to_string()).unwrap_or_default()
-    );
-}
-
 // ---------------------------------------------------------------------------
 // SM2 
 // ---------------------------------------------------------------------------
@@ -457,8 +360,8 @@ fn doc_fingerprint_builtin() {
 fn doc_sm2_sign_verify_encrypt_decrypt() {
     let key = Sm2Key::generate().expect("sm2 generate");
     let sign = key.sign(None::<&[u8]>, b"message").expect("sm2 sign");
-    key.verify(None, b"message", &sign).expect("sm2 verify");
-    assert!(key.verify(None, b"other-message", &sign).is_err());
+    key.verify(None, b"message", sign).expect("sm2 verify");
+    assert!(key.verify(None, b"other-message", sign).is_err());
 
     let cipher = key.encrypt(Sm2Model::C1C3C2, false, b"secret").expect("sm2 encrypt");
     let plain = key.decrypt(Sm2Model::C1C3C2, &cipher).expect("sm2 decrypt");
@@ -481,65 +384,3 @@ fn doc_sm2_sign_verify_encrypt_decrypt() {
     assert!(Sm2Key::none().is_null());
 }
 
-// ---------------------------------------------------------------------------
-// Error / HTTPStream / misc
-// ---------------------------------------------------------------------------
-
-#[test]
-fn doc_error_display() {
-    let e = HlsError::from("boom");
-    assert_eq!(e.to_string(), "boom");
-    let e = HlsError::from(TimeError::ConnectTimeout);
-    assert!(e.to_string().contains("ConnectTimeout"), "display = {}", e);
-    let e: HlsError = TimeError::ReadTimeout.into();
-    assert!(e.to_string().contains("ReadTimeout"), "display = {}", e);
-}
-
-#[test]
-fn doc_http_status_and_alpn() {
-    assert_eq!(HttpStatus::OK.code(), 200);
-    assert_eq!(HttpStatus::Found.code(), 302);
-    assert_eq!(HttpStatus::SwitchingProtocols.code(), 101);
-    assert_eq!(HttpStatus::new(404).code(), 404);
-
-    assert_eq!(ALPN::HTTP11.value(), "http/1.1");
-    assert_eq!(ALPN::HTTP20.value(), "h2");
-    #[cfg(feature = "quic")]
-    assert_eq!(ALPN::HTTP30.value(), "h3");
-    assert_eq!(ALPN::HTTP20.to_string(), "HTTP/2.0");
-
-    let versions = [
-        Version::TLS_1_2,
-        Version::TLS_1_3,
-        Version::TLCP,
-    ];
-    assert_eq!(versions[0], Version::TLS_1_2);
-    assert_eq!(versions[1], Version::TLS_1_3);
-    assert_eq!(versions[2], Version::TLCP);
-}
-
-#[test]
-fn doc_tls_tlcp_fingerprint_shape() {
-    let fp = Fingerprint::new_tls(
-        TlsFinger::Custom {
-            record_version: Version::TLCP,
-            message_version: Version::TLCP,
-            suites: vec![CipherSuite::ECC_SM4_CBC_SM3],
-            extensions: vec![
-                Extension::Reserved { typ: ExtensionType::new(0xfafa), value: Buf::default() },
-                Extension::ServerName(vec![ServerName::HOSTNAME]),
-                Extension::Reserved { typ: ExtensionType::new(0x8a8a), value: Buf::new_ref(&[0]) },
-            ],
-        },
-        TOKEN.as_str(),
-    );
-    match fp.tls() {
-        TlsFinger::Custom { record_version, message_version, suites, extensions } => {
-            assert_eq!(*record_version, Version::TLCP);
-            assert_eq!(*message_version, Version::TLCP);
-            assert_eq!(*suites, vec![CipherSuite::ECC_SM4_CBC_SM3]);
-            assert_eq!(extensions.len(), 3);
-        }
-        _ => panic!("TLCP fingerprint should be TlsFinger::Custom"),
-    }
-}

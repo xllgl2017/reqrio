@@ -224,8 +224,12 @@ impl<'a> CertificateRequest<'a> {
         &self.hashes
     }
 
-    pub fn into_hashes(self) -> Vec<SignatureAlgorithm> {
+    pub fn into_sig_algs(self) -> Vec<SignatureAlgorithm> {
         self.hashes
+    }
+
+    pub fn extend_reader(&self) -> Reader<'a> {
+        Reader::from_ptr(self.extension as *const u8, self.extend_len as usize)
     }
 }
 

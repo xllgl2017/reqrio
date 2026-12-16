@@ -10,6 +10,8 @@ use std::io::Write;
 use std::os::raw::c_char;
 use std::slice;
 use std::sync::Arc;
+#[cfg(all(debug_assertions, feature = "log"))]
+use log::trace;
 
 /// # Safety
 /// * call back, all param not null
@@ -94,6 +96,8 @@ impl DerivedKey {
 
 
     pub fn make_handshake_traffic_secret(&mut self, share_secret: Vec<u8>, session_hash: &[u8]) -> RlsResult<()> {
+        #[cfg(all(debug_assertions, feature = "log"))]
+        trace!("[MakeHandshakeTraffic] hash={:?}",self.hash);
         let mut derived_hkdf = Hkdf::new(&[], &Self::ZERO[..self.hash.hash_size()], self.hash)?;
         let mut derived = vec![0; self.hash.hash_size()];
         derived_hkdf.hkdf("tls13 derived", self.hash.tls13_secret()?, &mut derived)?;
@@ -109,6 +113,8 @@ impl DerivedKey {
     }
 
     pub fn make_application_traffic_secret(&mut self, session_hash: &[u8]) -> RlsResult<()> {
+        #[cfg(all(debug_assertions, feature = "log"))]
+        trace!("[MakeApplicationTraffic] hash={:?}",self.hash);
         let mut hkdf = Hkdf::from_prk(&self.prk, self.hash);
         let mut salt = vec![0; self.hash.hash_size()];
         hkdf.hkdf("tls13 derived", self.hash.tls13_secret()?, &mut salt)?;
@@ -121,29 +127,30 @@ impl DerivedKey {
     }
 
     ///make tls1.3 finish verify data
-    fn make_tls13_finish(&mut self, server: bool, session_hash: &[u8]) -> RlsResult<Vec<u8>> {
+    fn make_tls13_finish(&mut self, server: bool, session_hash: &[u8], out: &mut [u8]) -> RlsResult<usize> {
+        let finish = &mut out[..self.hash.hash_size() + 4];
+        finish.fill(0);
         let traffic_secret = match server {
             true => self.traffic_secret.server_traffic(),
             false => self.traffic_secret.client_traffic()
         };
         let mut hkdf = Hkdf::from_prk(traffic_secret, self.hash);
-        let mut out = vec![0; self.hash.hash_size() + 4];
-        out[0] = 20;
-        out[3] = self.hash.hash_size() as u8;
-        hkdf.hkdf("tls13 finished", &[], &mut out[4..])?;
-        let mut hmac = Hmac::new(&out[4..], self.hash)?;
+        finish[0] = 20;
+        finish[3] = self.hash.hash_size() as u8;
+        hkdf.hkdf("tls13 finished", &[], &mut finish[4..])?;
+        let mut hmac = Hmac::new(&finish[4..], self.hash)?;
         hmac.update(session_hash)?;
-        hmac.finalize_extract(&mut out[4..])?;
-        Ok(out)
+        hmac.finalize_extract(&mut finish[4..])?;
+        Ok(self.hash.hash_size() + 4)
     }
 
     ///make tls1.2 finish verify data
-    fn make_tls12_finish(&mut self, server: bool, session_hash: &[u8]) -> RlsResult<Vec<u8>> {
-        let mut finish = vec![0; 16];
-        finish[0..4].copy_from_slice(&[0x14, 0x00, 0x0, 0xc]);
+    fn make_tls12_finish(&mut self, server: bool, session_hash: &[u8], out: &mut [u8]) -> RlsResult<usize> {
+        let finish = &mut out[..16];
+        finish[0..4].copy_from_slice(&[20, 0, 0, 12]);
         let label = if !server { "client finished" } else { "server finished" };
         self.prf.prf(self.session.master_secret(), label, session_hash, &mut finish[4..16])?;
-        Ok(finish)
+        Ok(16)
     }
 
     pub fn make_master(&mut self, version: Version, share_secret: Vec<u8>, session_hash: &[u8]) -> RlsResult<()> {
@@ -205,10 +212,10 @@ impl DerivedKey {
     }
 
 
-    pub fn make_finish(&mut self, version: Version, server: bool, session_hash: &[u8]) -> RlsResult<Vec<u8>> {
+    pub fn make_finish(&mut self, version: Version, server: bool, session_hash: &[u8], out: &mut [u8]) -> RlsResult<usize> {
         match version {
-            Version::TLS_1_2 | Version::TLCP => self.make_tls12_finish(server, session_hash),
-            Version::TLS_1_3 => self.make_tls13_finish(server, session_hash),
+            Version::TLS_1_2 | Version::TLCP => self.make_tls12_finish(server, session_hash, out),
+            Version::TLS_1_3 => self.make_tls13_finish(server, session_hash, out),
             _ => Err(HandShakeError::UnsupportedVersion(version).into()),
         }
     }
