@@ -258,28 +258,6 @@ impl Connection {
         Ok(())
     }
 
-    // pub fn set_by_cert_req(&mut self, req: CertificateRequest, cert: Option<&Certificate>) -> RlsResult<()> {
-    //     if let Some(cert) = cert {
-    //         for hash in req.into_hashes() {
-    //             match (hash, cert.cert_type()) {
-    //                 (SignatureAlgorithm::RSA_PSS_RSAE_SHA256, CertType::RSA) => self.mtls_hash = hash,
-    //                 (SignatureAlgorithm::RSA_PSS_RSAE_SHA384, CertType::RSA) => self.mtls_hash = hash,
-    //                 (SignatureAlgorithm::RSA_PSS_RSAE_SHA512, CertType::RSA) => self.mtls_hash = hash,
-    //                 (SignatureAlgorithm::ECDSA_SECP256R1_SHA256, CertType::ECDSA) => self.mtls_hash = hash,
-    //                 (SignatureAlgorithm::ECDSA_SECP384R1_SHA384, CertType::ECDSA) => self.mtls_hash = hash,
-    //                 (SignatureAlgorithm::ECDSA_SECP521R1_SHA512, CertType::ECDSA) => self.mtls_hash = hash,
-    //                 (SignatureAlgorithm::RSA_PKCS1_SHA1, CertType::RSA) => self.mtls_hash = hash,
-    //                 (SignatureAlgorithm::RSA_PKCS1_SHA256, CertType::RSA) => self.mtls_hash = hash,
-    //                 (SignatureAlgorithm::RSA_PKCS1_SHA384, CertType::RSA) => self.mtls_hash = hash,
-    //                 (SignatureAlgorithm::RSA_PKCS1_SHA512, CertType::RSA) => self.mtls_hash = hash,
-    //                 _ => continue,
-    //             }
-    //             break;
-    //         }
-    //     } else { self.mtls_hash = SignatureAlgorithm::RSA_PKCS1_SHA1 }
-    //     Ok(())
-    // }
-
     pub fn set_by_server_exchange_key(&mut self, server_key: ServerKeyExchange) -> RlsResult<()> {
         self.sig_alg = server_key.hellman_param().signature_algorithm();
         self.named_curve = *server_key.hellman_param().named_curve();
@@ -449,7 +427,6 @@ impl Connection {
     pub fn make_finish_message(&mut self, buffer: &mut [u8], server: bool) -> RlsResult<usize> {
         let session_hash = self.transcript.session.current_hash()?;
         let len = self.transcript.derived.make_finish(self.version, server, session_hash, buffer)?;
-        // if self.version == Version::TLS_1_3 { self.transcript.derived.make_application_traffic_secret(session_hash)?; }
         self.update_session(HandshakeType::Finish, &buffer[..len])?;
         Ok(len)
     }
@@ -497,7 +474,7 @@ impl Connection {
         Ok(buffer.record_len())
     }
 
-    pub fn alpn(&self) -> &ALPN {
+    pub const fn alpn(&self) -> &ALPN {
         &self.alpn
     }
 
@@ -506,33 +483,18 @@ impl Connection {
         self.transcript.update_session(typ, data.as_ref())
     }
 
-    // pub fn session_bytes(&self) -> &[u8] { &self.session_bytes }
-    pub fn cipher_suite(&self) -> &'static CipherSuite { self.suite }
-    pub fn session(&self) -> &TlsSession { &self.transcript.derived.session }
+    pub const fn cipher_suite(&self) -> &'static CipherSuite { self.suite }
+    pub const fn session(&self) -> &TlsSession { &self.transcript.derived.session }
     pub fn server(&self) -> bool { self.server }
-    // pub fn handle_mtls_client(&mut self, writer: &mut Writer, pri_key_der: &[u8]) -> RlsResult<()> {
-    //     let mut cert_verify = CertificateVerify::default();
-    //     cert_verify.set_hash(self.mtls_hash);
-    //     let sign = AlgoSigner::sign(pri_key_der, self.mtls_hash, &mem::take(&mut self.transcript.session_bytes))?;
-    //     cert_verify.set_sign(Buf::Vec(sign));
-    //     writer.write_u8(RecordType::HandShake.into_inner())?;
-    //     writer.write_u16(self.version.inner())?;
-    //     writer.write_u16(cert_verify.len() as u16)?;
-    //     cert_verify.write_to(writer)?;
-    //     Ok(())
-    // }
-
-    pub fn named_curve(&self) -> NamedCurve { self.named_curve }
-
-    pub fn version(&self) -> Version { self.version }
-
-    pub fn sig_alg(&self) -> SignatureAlgorithm { self.sig_alg }
+    pub const fn named_curve(&self) -> NamedCurve { self.named_curve }
+    pub const fn version(&self) -> Version { self.version }
+    pub const fn sig_alg(&self) -> SignatureAlgorithm { self.sig_alg }
 
     pub fn certs(&self) -> &[Certificate] {
         &self.certificates
     }
 
-    pub fn server_name(&self) -> &ServerName { &self.server_name }
+    pub const fn server_name(&self) -> &ServerName { &self.server_name }
 }
 
 

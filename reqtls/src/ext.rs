@@ -196,10 +196,6 @@ pub trait StreamHandle {
         Ok(())
     }
 
-    // fn make_finish(param:&mut StreamParam<'_>,)->RlsResult<()>{
-    //
-    // }
-
     fn handle_handshake(param: &mut StreamParam<'_>, mut config: Option<&mut Config<'_>>, message: Message<'_>) -> RlsResult<()> {
         #[cfg(all(debug_assertions, feature = "log"))]
         trace!("[HandleHandshake] message: {:?}]", message);
@@ -249,7 +245,6 @@ pub trait StreamHandle {
                 let config = config.as_mut().and_then(|x| x.client_mut())
                     .ok_or(HandShakeError::MissingClientConfig)?;
                 Self::handle_cert_req(param, config, v)?;
-                // param.conn.set_by_cert_req(v, config.client_cert.first())?;
             }
             MessageParsed::NewSessionTicket(ticket) => {
                 param.conn.update_session(HandshakeType::NewSessionTicket, message.encoded.as_ref())?;
