@@ -1,14 +1,10 @@
-// use crate::buffer::Buf;
-// use crate::error::RlsResult;
-// use crate::{rand, BufferError, Reader, Writer};
-//
 // #[derive(Clone)]
 // #[cfg_attr(debug_assertions, derive(Debug))]
 // pub struct PskIdentity<'a> {
 //     value: Buf<'a>,
-//     age: u32,
+//     obs_tickit_age: u32,
 // }
-//
+
 // impl<'a> PskIdentity<'a> {
 //     fn new() -> PskIdentity<'a> {
 //         PskIdentity {
@@ -42,13 +38,13 @@
 //         writer.write_u32(self.age)
 //     }
 // }
-//
+
 // #[derive(Clone)]
 // #[cfg_attr(debug_assertions, derive(Debug))]
 // pub struct PskBinder<'a> {
 //     value: Buf<'a>,
 // }
-//
+
 // impl<'a> PskBinder<'a> {
 //     fn new() -> PskBinder<'a> {
 //         PskBinder {
@@ -79,12 +75,13 @@
 //
 // #[derive(Clone)]
 // #[cfg_attr(debug_assertions, derive(Debug))]
-// pub struct PreSharedKey<'a> {
-//     identity: PskIdentity<'a>,
-//     binder: PskBinder<'a>,
-//
+// pub struct PreSharedKey {
+//     identities_len: u16,
+//     identities: *const c_void,
+//     binders_len: u16,
+//     binders: *const c_void,
 // }
-//
+
 // impl<'a> PreSharedKey<'a> {
 //     pub fn new() -> PreSharedKey<'a> {
 //         PreSharedKey {

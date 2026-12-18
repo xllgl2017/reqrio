@@ -86,4 +86,12 @@ impl SessionTicket {
     pub fn ticket(&self) -> &[u8] {
         unsafe { slice::from_raw_parts(self.ticket, self.ticket_len as usize) }
     }
+
+    pub fn ticket_nonce(&self) -> &[u8] {
+        unsafe { slice::from_raw_parts(self.nonce, self.nonce_len as usize) }
+    }
+
+    pub const fn age_aad(&self) -> u32 {
+        self.age_add
+    }
 }

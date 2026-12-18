@@ -1,4 +1,4 @@
-use crate::{rand, Buf, CipherSuite, Version};
+use crate::{rand, Buf, CipherSuite, Version, HashType};
 use std::fmt::{Debug, Formatter};
 
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -10,11 +10,17 @@ pub enum KeyType {
 
 #[repr(C)]
 #[derive(Clone)]
-#[cfg_attr(debug_assertions, derive(Debug))]
 pub struct TlsSession {
-    ticket: Buf<'static>,
-    session_id: Buf<'static>,
-    master_secret: [u8; 48],
+    pub(crate) ticket: Buf<'static>,
+    pub(crate) session_id: Buf<'static>,
+    pub(crate) ticket_issue: u64,
+    pub(crate) age_aad: u32,
+    pub(crate) hash: HashType,
+    /// master_secret for tls1.2 or finshed key for tls1.3
+    pub(crate) master_secret: [u8; 64],
+    pub(crate) master_secret_len: usize,
+    pub(crate) psk: [u8; 64],
+    pub(crate) psk_len: usize,
 }
 
 impl Default for TlsSession {
@@ -23,32 +29,60 @@ impl Default for TlsSession {
         TlsSession::new(session_id)
     }
 }
+#[cfg(debug_assertions)]
+impl Debug for TlsSession {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TlsSession")
+            .field("ticket", &self.ticket)
+            .field("session_id", &self.session_id)
+            .field("ticket_issue", &self.ticket_issue)
+            .field("age_aad", &self.age_aad)
+            .field("hash", &self.hash)
+            .field("master_secret", &hex::encode(self.master_secret()))
+            .field("psk",&hex::encode(self.psk()))
+            .finish()
+    }
+}
 
 impl TlsSession {
-    pub fn new(session_id: Vec<u8>) -> TlsSession {
+    pub const fn new(session_id: Vec<u8>) -> TlsSession {
         TlsSession {
-            ticket: Buf::default(),
+            ticket: Buf::new_ref(&[]),
             session_id: Buf::Vec(session_id),
-            master_secret: [0u8; 48],
+            ticket_issue: 0,
+            age_aad: 0,
+            hash: HashType::MD5,
+            master_secret: [0u8; 64],
+            master_secret_len: 48,
+            psk: [0; 64],
+            psk_len: 0,
         }
     }
-
 
     pub const fn ticket(&self) -> &[u8] {
         self.ticket.as_slice()
     }
-
-    pub fn set_ticket(&mut self, ticket: Vec<u8>) {
-        self.ticket = Buf::Vec(ticket);
-    }
-
     pub const fn session_id(&self) -> &[u8] {
         self.session_id.as_slice()
     }
 
-    pub const fn master_secret(&self) -> &[u8; 48] { &self.master_secret }
+    pub fn master_secret(&self) -> &[u8] { &self.master_secret[..self.master_secret_len] }
 
-    pub fn master_secret_mut(&mut self) -> &mut [u8; 48] { &mut self.master_secret }
+    pub(crate) fn master_secret_mut(&mut self) -> &mut [u8] {
+        &mut self.master_secret[..self.master_secret_len]
+    }
+
+    pub(crate) fn finished_key_mut(&mut self) -> &mut [u8] {
+        &mut self.master_secret[..self.master_secret_len]
+    }
+
+    pub(crate) fn psk(&self) -> &[u8] {
+        &self.psk[..self.psk_len]
+    }
+
+    pub(crate) fn psk_mut(&mut self) -> &mut [u8] {
+        &mut self.psk[..self.psk_len]
+    }
 
     pub fn set_session_id(&mut self, session_id: &[u8]) {
         if session_id.is_empty() { return; }
@@ -138,8 +172,6 @@ impl QUICKey {
         }
     }
 }
-
-
 
 
 #[allow(clippy::upper_case_acronyms)]

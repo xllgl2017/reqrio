@@ -111,13 +111,14 @@ pub enum Extension {
     SignatureAlgorithms(Vec<SignatureAlgorithm>),
     #[cfg(feature = "quic")]
     QuicTrpParameters(Vec<QUICParameter<'static>>),
-    SessionTicket(Buf<'static>),
-    EncryptedClientHello(Buf<'static>),
+    SessionTicket,
+    EncryptedClientHello,
     RenegotiationInfo(Buf<'static>),
     Padding(usize),
     ExtendedMasterSecret,
     SignedCertificateTimestamp,
     EncryptTheMac,
+    PreShareKey,
     Reserved { typ: ExtensionType, value: Buf<'static> },
 }
 
@@ -136,13 +137,14 @@ impl PartialEq<ExtensionType> for Extension {
             (Extension::EcPointFormats(_), ExtensionType::EcPointFormats) => true,
             (Extension::PskKeyExchangeModes(_), ExtensionType::PskKeyExchangeMode) => true,
             (Extension::SignatureAlgorithms(_), ExtensionType::SignatureAlgorithms) => true,
-            (Extension::SessionTicket(_), ExtensionType::SessionTicket) => true,
-            (Extension::EncryptedClientHello(_), ExtensionType::EncryptedClientHello) => true,
+            (Extension::SessionTicket, ExtensionType::SessionTicket) => true,
+            (Extension::EncryptedClientHello, ExtensionType::EncryptedClientHello) => true,
             (Extension::RenegotiationInfo(_), ExtensionType::RenegotiationInfo) => true,
             (Extension::Padding(_), ExtensionType::Padding) => true,
             (Extension::ExtendedMasterSecret, ExtensionType::ExtendedMasterSecret) => true,
             (Extension::SignedCertificateTimestamp, ExtensionType::SignedCertificateTimestamp) => true,
             (Extension::EncryptTheMac, ExtensionType::EncryptTheMac) => true,
+            (Extension::PreShareKey, ExtensionType::PreSharedKey) => true,
             (Extension::Reserved { typ, .. }, typ2) => *typ == typ2,
             _ => false,
         }
@@ -169,7 +171,7 @@ impl Extension {
             ExtensionType::SignedCertificateTimestamp => Some(Extension::SignedCertificateTimestamp),
             ExtensionType::EncryptTheMac => Some(Extension::EncryptTheMac),
             ExtensionType::ExtendedMasterSecret => Some(Extension::ExtendedMasterSecret),
-            ExtensionType::SessionTicket => Some(Extension::SessionTicket(Buf::default())),
+            ExtensionType::SessionTicket => Some(Extension::SessionTicket),
             ExtensionType::CompressionCertificate => Some(Extension::CompressionCertificate(vec![CompressionMethod::NULL])),
             ExtensionType::SupportedVersions => Some(Extension::SupportedVersions(vec![
                 Version::TLS_1_3,

@@ -15,6 +15,7 @@ use crate::ffi::c_struct_free;
 use std::os::raw::{c_int, c_void};
 use std::ptr::null_mut;
 use std::sync::Arc;
+use std::time::SystemTime;
 use crate::transcript::Transcript;
 
 unsafe extern "C" {
@@ -273,8 +274,18 @@ impl Connection {
         Ok(())
     }
 
-    pub fn set_by_session_ticket(&mut self, ticket: SessionTicket) {
-        self.transcript.derived.session.set_ticket(ticket.ticket().to_vec());
+    pub fn set_by_session_ticket(&mut self, ticket: SessionTicket) -> RlsResult<()> {
+        let derived = &mut self.transcript.derived;
+        derived.session.age_aad = ticket.age_aad();
+        derived.session.ticket = Buf::Vec(ticket.ticket().to_vec());
+        if self.version == Version::TLS_1_3 {
+            derived.session.ticket_issue = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)
+                .map(|x| x.as_millis()).unwrap_or(0) as u64;
+            let session_hash = self.transcript.session.current_hash()?;
+            derived.session.hash = self.suite.hash();
+            derived.make_resumption_secret(session_hash, ticket.ticket_nonce())?;
+        }
+        Ok(())
     }
 
     pub fn set_by_client_exchange_key(&mut self, client_key: ClientKeyExchange) {
@@ -414,7 +425,7 @@ impl Connection {
                 let start = writer.end();
                 let mut finish = vec![0; self.suite.hash().hash_size() + 4];
                 let session_hash = self.transcript.session.current_hash()?;
-                let len=self.transcript.derived.make_finish(Version::TLS_1_3, true, session_hash, &mut finish)?;
+                let len = self.transcript.derived.make_finish(Version::TLS_1_3, true, session_hash, &mut finish)?;
                 finish.truncate(len);
                 writer.write_slice(finish.as_slice())?;
                 self.update_session(HandshakeType::Finish, writer.slice_at(start))?;

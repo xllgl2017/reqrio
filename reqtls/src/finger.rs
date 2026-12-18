@@ -61,12 +61,13 @@ impl Extend {
             Extension::SignedCertificateTimestamp => Extend::new_null(ExtensionType::SignedCertificateTimestamp),
             Extension::SignatureAlgorithms(algorithms) => Extend::new_slice(ExtensionType::SignatureAlgorithms, algorithms.as_slice()),
             Extension::PskKeyExchangeModes(modes) => Extend::new_slice(ExtensionType::PskKeyExchangeMode, modes.as_slice()),
-            Extension::SessionTicket(ticket) => Extend::new_slice(ExtensionType::SessionTicket, ticket.as_slice()),
-            Extension::EncryptedClientHello(encrypted_client_hello) => Extend::new_slice(ExtensionType::EncryptedClientHello, encrypted_client_hello.as_slice()),
+            Extension::SessionTicket => Extend::new_null(ExtensionType::SessionTicket),
+            Extension::EncryptedClientHello => Extend::new_null(ExtensionType::EncryptedClientHello),
             #[cfg(feature = "quic")]
             Extension::QuicTrpParameters(parameters) => Extend::new_slice(ExtensionType::QuicTrpParameters, parameters.as_slice()),
             Extension::ExtendedMasterSecret => Extend::new_null(ExtensionType::ExtendedMasterSecret),
             Extension::EncryptTheMac => Extend::new_null(ExtensionType::EncryptTheMac),
+            Extension::PreShareKey => Extend::new_null(ExtensionType::PreSharedKey),
             Extension::Padding(size) => Extend { typ: ExtensionType::Padding, len: *size as u16, value: &StatusRequest::OCSP as *const StatusRequest as *const c_void },
             Extension::Reserved { typ, value } => Extend::new_slice(*typ, value.as_slice()),
         }
@@ -118,6 +119,7 @@ pub struct RecordParam<'a> {
     pub writer: *mut Writer,
     pub finger_type: u8,
     pub hrr: bool,
+    pub has_psk: bool,
     pub entries_count: usize,
     pub entries: *const KeyEntry,
     pub conn: *mut Connection,
@@ -139,6 +141,7 @@ impl Default for RecordParam<'static> {
             writer: null_mut(),
             finger_type: 0,
             hrr: false,
+            has_psk: false,
             entries_count: 0,
             entries: null(),
             conn: null_mut(),
@@ -160,6 +163,7 @@ impl<'a> From<&ClientConfig<'a>> for RecordParam<'a> {
             writer: null_mut(),
             finger_type: 0,
             hrr: false,
+            has_psk: false,
             entries_count: 0,
             entries: null(),
             conn: null_mut(),
@@ -477,6 +481,7 @@ mod tests {
             writer: &mut writer,
             finger_type: 0,
             hrr: false,
+            has_psk: false,
             entries_count: 0,
             conn: &mut connection,
             entries: null(),
@@ -494,7 +499,8 @@ mod tests {
         let finger = TlsFinger::Default;
         let mut writer = Writer::with_capacity(4096);
         let mut session = TlsSession::default();
-        session.set_ticket(rand::random::<[u8; 274]>().to_vec());
+        session.age_aad = 232435;
+        session.ticket = Buf::Vec(rand::random::<[u8; 274]>().to_vec());
         let mut connection = Connection::new_client(session, None, false);
         let sni = "www.baidu.com";
         finger.build_client_hello(&mut RecordParam {
@@ -512,6 +518,7 @@ mod tests {
             _rsv3: null_mut(),
             _rsv6: null(),
             export: ssl_key_log_export,
+            has_psk: false,
         }).unwrap();
         assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
     }
@@ -526,12 +533,13 @@ mod tests {
         let finger = TlsFinger::Default;
         let mut writer = Writer::with_capacity(4096);
         let mut session = TlsSession::default();
-        session.set_ticket(rand::random::<[u8; 274]>().to_vec());
+        session.age_aad = 232435;
+        session.ticket = Buf::Vec(rand::random::<[u8; 274]>().to_vec());
         let mut connection = Connection::new_client(session, None, true);
         let sni = "www.baidu.com";
         finger.build_client_hello(&mut RecordParam {
-            sni: Buf::new_ref(sni.as_bytes()),
             alpn: &ALPN::HTTP30,
+            sni: Buf::new_ref(sni.as_bytes()),
             version: Version::TLS_1_3,
             writer: &mut writer,
             finger_type: 0,
@@ -544,6 +552,7 @@ mod tests {
             _rsv3: null_mut(),
             _rsv6: null(),
             export: ssl_key_log_export,
+            has_psk: false,
         }).unwrap();
         assert!(RecordLayer::from_bytes(writer.filled(), KeyExchangeAlg::NULL, false).is_ok());
     }
@@ -583,9 +592,9 @@ mod tests {
                     Version::TLS_1_3,
                     Version::TLS_1_2
                 ]),
-                Extension::SessionTicket(Buf::default()),
+                Extension::SessionTicket,
                 Extension::ExtendedMasterSecret,
-                Extension::EncryptedClientHello(Buf::Vec(hex::decode("0000010001e9002003f4432d9d68a1633d044fef75411c0143075011d1b8f5a85f78c343d0edf11b0090462702887383eff94e911d28c1fbe8f4327bc28f6e1cb5a1eef835666fbea10dd8137a39b4d115f0307ff08e8716fc3b1eb358d71763758a947eb5aa152f728def3c5809ca720b0b48e7d9bc8cb3ec490da5bc9cb1abf56c0e173dd9cc50b36a512da940dc1a59f05804d37795bd7991495b19db7680aecfb881964949896c4d884d177a55377e3cfdb1d9e8fe0470be").unwrap())),
+                Extension::EncryptedClientHello,
                 Extension::PskKeyExchangeModes(vec![PskMode::PSK_DHE_KE]),
                 Extension::ApplicationSettings(vec![
                     ALPN::HTTP20
@@ -637,6 +646,7 @@ mod tests {
             writer: &mut writer,
             finger_type: 0,
             hrr: false,
+            has_psk: false,
             entries_count: 0,
             entries: null(),
             conn: &mut connection,

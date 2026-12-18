@@ -11,14 +11,14 @@ use std::os::raw::c_char;
 use std::slice;
 use std::sync::Arc;
 #[cfg(all(debug_assertions, feature = "log"))]
-use log::trace;
+use log::{trace, debug};
 
 /// # Safety
 /// * call back, all param not null
 pub unsafe extern "C" fn ssl_key_log_export(derived: &DerivedKey, label: *const c_char, key: *const u8, key_len: usize) {
     let label = unsafe { CStr::from_ptr(label) };
     let key = unsafe { slice::from_raw_parts(key, key_len) };
-    derived.export_key(false, label.to_str().unwrap_or(""), key);
+    // derived.export_key(false, label.to_str().unwrap_or(""), key);
 }
 
 #[repr(C)]
@@ -70,6 +70,10 @@ impl DerivedKey {
         self.hash = suite.hash();
         self.traffic_secret.size = self.hash.hash_size();
         self.key_block.init(self.quic, typ, suite);
+        if suite.version == &Version::TLS_1_3 {
+            self.session.master_secret_len = suite.hash().hash_size();
+            self.session.psk_len = suite.hash().hash_size();
+        }
     }
 
     fn export_key(&self, inner: bool, label: &str, key: &[u8]) {
@@ -98,7 +102,7 @@ impl DerivedKey {
     pub fn make_handshake_traffic_secret(&mut self, share_secret: Vec<u8>, session_hash: &[u8]) -> RlsResult<()> {
         #[cfg(all(debug_assertions, feature = "log"))]
         trace!("[MakeHandshakeTraffic] hash={:?}",self.hash);
-        let mut derived_hkdf = Hkdf::new(&[], &Self::ZERO[..self.hash.hash_size()], self.hash)?;
+        let mut derived_hkdf = Hkdf::new(&[], self.session.psk(), self.hash)?;
         let mut derived = vec![0; self.hash.hash_size()];
         derived_hkdf.hkdf("tls13 derived", self.hash.tls13_secret()?, &mut derived)?;
         //client handshake traffic
@@ -107,11 +111,12 @@ impl DerivedKey {
         self.export_key(self.ech_accepted, "CLIENT_HANDSHAKE_TRAFFIC_SECRET", self.traffic_secret.client_traffic());
         //server handshake traffic
         hkdf.hkdf("tls13 s hs traffic", session_hash, self.traffic_secret.server_traffic_mut())?;
-        self.prk = hkdf.into_prk().to_vec();
+        self.prk = hkdf.into_prk().into_owned();
         self.export_key(self.ech_accepted, "SERVER_HANDSHAKE_TRAFFIC_SECRET", self.traffic_secret.server_traffic());
         Ok(())
     }
 
+    /// ClientHello...server Finished
     pub fn make_application_traffic_secret(&mut self, session_hash: &[u8]) -> RlsResult<()> {
         #[cfg(all(debug_assertions, feature = "log"))]
         trace!("[MakeApplicationTraffic] hash={:?}",self.hash);
@@ -123,6 +128,32 @@ impl DerivedKey {
         self.export_key(self.ech_accepted, "CLIENT_TRAFFIC_SECRET_0", self.traffic_secret.client_traffic());
         hkdf.hkdf("tls13 s ap traffic", session_hash, self.traffic_secret.server_traffic_mut())?;
         self.export_key(self.ech_accepted, "SERVER_TRAFFIC_SECRET_0", self.traffic_secret.server_traffic());
+        Ok(())
+    }
+
+    /// * ClientHello...client Finished
+    ///
+    /// make psk and finsh key for tls1.3
+    pub(crate) fn make_resumption_secret(&mut self, session_hash: &[u8], ticket_nonce: &[u8]) -> RlsResult<()> {
+        #[cfg(all(debug_assertions, feature = "log"))]
+        debug!("[MakeResumptionSecret] hash={:?}; nonce:{}",self.hash,hex::encode(ticket_nonce));
+        let mut hkdf = Hkdf::from_prk(&self.prk, self.hash);
+        let mut salt = vec![0; self.hash.hash_size()];
+        hkdf.hkdf("tls13 derived", self.hash.tls13_secret()?, &mut salt)?;
+        let mut hkdf = Hkdf::new(&salt, &Self::ZERO[..self.hash.hash_size()], self.hash)?;
+        let mut resumption_master_secret = vec![0; self.hash.hash_size()];
+        hkdf.hkdf("tls13 res master", session_hash, &mut resumption_master_secret)?;
+
+        let mut hkdf = Hkdf::from_prk(&resumption_master_secret, self.hash);
+        // let mut psk = vec![0; self.hash.hash_size()];
+        hkdf.hkdf("tls13 resumption", ticket_nonce, self.session.psk_mut())?;
+
+        let mut hkdf = Hkdf::new(&[], self.session.psk(), self.hash)?;
+        let mut binder_key = vec![0; self.hash.hash_size()];
+        hkdf.hkdf("tls13 res binder", self.hash.tls13_secret()?, &mut binder_key)?;
+
+        let mut hkdf = Hkdf::from_prk(binder_key, self.hash);
+        hkdf.hkdf("tls13 finished", &[], self.session.finished_key_mut())?;
         Ok(())
     }
 
