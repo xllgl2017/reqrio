@@ -247,7 +247,9 @@ pub trait StreamHandle {
                 Self::handle_cert_req(param, config, v)?;
             }
             MessageParsed::NewSessionTicket(ticket) => {
-                // param.conn.update_session(HandshakeType::NewSessionTicket, message.encoded.as_ref())?;
+                if param.conn.version()!=Version::TLS_1_3 {
+                    param.conn.update_session(HandshakeType::NewSessionTicket, message.encoded.as_ref())?;
+                }
                 param.conn.set_by_session_ticket(ticket)?
             }
             MessageParsed::Finished(_) => {

@@ -90,3 +90,14 @@ fn test_hello_retry() {
     let res = req.get("https://bing.com/", None).unwrap();
     assert_eq!(res.status(), HttpStatus::Move);
 }
+
+#[test]
+fn test_tls_reuse() {
+    let mut req = ScReq::new();
+    req.get("https://httpbin.reqrio.com", None).unwrap();
+    req.re_conn(None).unwrap();
+    req.get("https://httpbin.reqrio.com", None).unwrap();
+    let conn = req.http_stream_mut().stream_mut().unwrap().tls_conn().unwrap();
+    assert_eq!(conn.version(), Version::TLS_1_3);
+    assert!(conn.certs().is_empty())
+}

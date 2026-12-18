@@ -18,7 +18,7 @@ use log::{trace, debug};
 pub unsafe extern "C" fn ssl_key_log_export(derived: &DerivedKey, label: *const c_char, key: *const u8, key_len: usize) {
     let label = unsafe { CStr::from_ptr(label) };
     let key = unsafe { slice::from_raw_parts(key, key_len) };
-    // derived.export_key(false, label.to_str().unwrap_or(""), key);
+    derived.export_key(false, label.to_str().unwrap_or(""), key);
 }
 
 #[repr(C)]
@@ -32,6 +32,8 @@ pub struct DerivedKey {
     pub(crate) quic: bool,
     pub(crate) ech_accepted: bool,
     pub(crate) session: TlsSession,
+    //only for rust
+    pub(crate) resumption: bool,
     prf: Prf,
     key_block: KeyBlock,
     prk: Vec<u8>,
@@ -61,6 +63,7 @@ impl DerivedKey {
             key_log,
             quic,
             ech_accepted: false,
+            resumption: false,
         }
     }
 
@@ -101,7 +104,8 @@ impl DerivedKey {
 
     pub fn make_handshake_traffic_secret(&mut self, share_secret: Vec<u8>, session_hash: &[u8]) -> RlsResult<()> {
         #[cfg(all(debug_assertions, feature = "log"))]
-        trace!("[MakeHandshakeTraffic] hash={:?}",self.hash);
+        trace!("[MakeHandshakeTraffic] hash={:?}; resumption={}",self.hash,self.resumption);
+        if !self.resumption { self.session.psk_mut().fill(0); }
         let mut derived_hkdf = Hkdf::new(&[], self.session.psk(), self.hash)?;
         let mut derived = vec![0; self.hash.hash_size()];
         derived_hkdf.hkdf("tls13 derived", self.hash.tls13_secret()?, &mut derived)?;
@@ -145,15 +149,8 @@ impl DerivedKey {
         hkdf.hkdf("tls13 res master", session_hash, &mut resumption_master_secret)?;
 
         let mut hkdf = Hkdf::from_prk(&resumption_master_secret, self.hash);
-        // let mut psk = vec![0; self.hash.hash_size()];
         hkdf.hkdf("tls13 resumption", ticket_nonce, self.session.psk_mut())?;
-
-        let mut hkdf = Hkdf::new(&[], self.session.psk(), self.hash)?;
-        let mut binder_key = vec![0; self.hash.hash_size()];
-        hkdf.hkdf("tls13 res binder", self.hash.tls13_secret()?, &mut binder_key)?;
-
-        let mut hkdf = Hkdf::from_prk(binder_key, self.hash);
-        hkdf.hkdf("tls13 finished", &[], self.session.finished_key_mut())?;
+        self.session.build(false)?;
         Ok(())
     }
 

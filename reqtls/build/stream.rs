@@ -19,23 +19,23 @@ struct FileHash {
 const FILE_HASHES: [FileHash; 4] = [
     FileHash {
         target: "x86_64-windows-msvc",
-        bcz: "6df0a0e0ff180b19ee5b7713d7b7c80de37cbd2bd33f593d1672823ec930f4a4",
-        dy_bcz: "bea3f3b6c05c4e7c71ad5d758705bcb5cdd4c9f2b6b657734a25f782be34218c",
+        bcz: "6768172773a962ec9b64b4a00280e488a0fd16675acd7e3c40bc1fc6e0752fb4",
+        dy_bcz: "817db2655df7072cb608a54555a8e0388a55a305a58f6ec5861c24c1931c3a8e",
     },
     FileHash {
         target: "x86_64-windows-gnu",
-        bcz: "7dd11b4c6a77053554dd1583aec9636bc8240796ff1dce34ce7429a2b02d38bd",
-        dy_bcz: "76d3723f5760f050c771a4ab81ade54215974d9d405ab8dc88af1a6398a10ee9",
+        bcz: "9849cfb6d3d611208d44aff73f33580ff73faf4fa25e19d017308495d3d6de02",
+        dy_bcz: "8133701fc9cc415bef3f37bbb0025092e6fc19bc6cd0e9a157088c31fd44d9b6",
     },
     FileHash {
         target: "x86_64-linux-gnu",
-        bcz: "138c7c7a5b64fd88f62592ecfd3caba697387c78dc0289249192d16ac19af10b",
-        dy_bcz: "97b7a800bd243e62d74ea09805debc77729037a25b1276d751f35971c25cc679",
+        bcz: "6349275cd172b619fb11bfc016b0f34d5ca3b38749b91f0606aaa9a9d6206a10",
+        dy_bcz: "045ba2b24a2bd802e19286a06fd3f3428449e9b2042e157379b9516fa6950267",
     },
     FileHash {
         target: "aarch64-macos-",
-        bcz: "cf2361f925a68cf69a89e5b05b5317c23bfb2339366330e1403e47671ebaba3b",
-        dy_bcz: "3fdbd6db3c3580cafb0d06c410113f6831233d507ed178e506d1c58b9e7cef95",
+        bcz: "01c4b7ca7a13f1ed57f528e909ccfc32f5eb550f2fe510a59ad68682fae2acb7",
+        dy_bcz: "6689747640b6c736ac30b245c05e5cd04435f1c3627d544991ff3b11d2c64e23",
     }
 ];
 

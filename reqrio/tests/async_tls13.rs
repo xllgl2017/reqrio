@@ -90,3 +90,14 @@ async fn test_hello_retry() {
     let res = req.get("https://bing.com/", None).await.unwrap();
     assert_eq!(res.status(), HttpStatus::Move);
 }
+
+#[tokio::test]
+async fn test_tls_reuse() {
+    let mut req = AcReq::new();
+    req.get("https://httpbin.reqrio.com", None).await.unwrap();
+    req.re_conn(None).await.unwrap();
+    req.get("https://httpbin.reqrio.com", None).await.unwrap();
+    let conn = req.http_stream_mut().stream_mut().unwrap().tls_conn().unwrap();
+    assert_eq!(conn.version(), Version::TLS_1_3);
+    assert!(conn.certs().is_empty())
+}

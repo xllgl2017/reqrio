@@ -118,6 +118,7 @@ pub enum Extension {
     ExtendedMasterSecret,
     SignedCertificateTimestamp,
     EncryptTheMac,
+    /// this extension mut in last extension, when exists. rfc8446
     PreShareKey,
     Reserved { typ: ExtensionType, value: Buf<'static> },
 }

@@ -1,8 +1,6 @@
 use reqrio::*;
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 use std::{env, fs};
-use std::thread::sleep;
-use std::time::Duration;
 
 #[allow(unused)]
 static TOKEN: LazyLock<String> = LazyLock::new(|| fs::read_to_string("TOKEN").unwrap_or(env::var("REQRIO_TOKEN").unwrap_or("".to_string())));
@@ -113,7 +111,7 @@ fn main() {
     ], vec![ALPN::HTTP20, ALPN::HTTP11], vec![Version::TLS_1_2, Version::TLS_1_3],
     );
     let mut req = ScReq::new()
-        .with_alpn(ALPN::HTTP20)
+        .with_alpn(ALPN::HTTP30)
         .with_verify(false)
         .with_timeout(Timeout::new_same(60000, 1))
         // .with_key_log("2.log")
@@ -182,16 +180,9 @@ fn main() {
     // let res1 = req.get("https://bb.com.br/", None).unwrap();
 
     // let res1 = req.get("https://pqc.pqcrypta.com/", None).unwrap();
-    // let res1 = req.get("https://cn.bing.com", None).unwrap();
+    let res1 = req.get("https://cn.bing.com", None).unwrap();
     // let res1 = req.get("https://bing.com/", None).unwrap();
     // let res1 = req.get("https://crypto.cloudflare.com/", None).unwrap();
-    req.re_conn(Some(&Url::try_from("https://assets.msn.cn/").unwrap())).unwrap();
-    let t = Time::now_mills();
-    let res1 = req.get("https://assets.msn.cn/", None).unwrap();
-    while Time::now_mills() - t < 1050 {
-        sleep(Duration::from_millis(1))
-    }
-    println!("{}", Time::now_mills() - t);
     // let session = req.tls_session().cloned();
     // println!("{:#?}", session);
     // req.set_tls_session(session);
@@ -200,17 +191,6 @@ fn main() {
     // assert_eq!(res1.status(), HttpStatus::OK);
     // let j = res1.json().unwrap();ip.dst == 192.168.34.19
     // assert!(j["slideshow"].is_object());
-
-    println!("{:#?}", req.tls_session());
-    let mut session = req.tls_session().cloned().unwrap();
-    session.set_session_id(&rand::random::<[u8;32]>());
-    req.set_tls_session(Some(session));
-    req.set_fingerprint(fingerprint);
-    req.re_conn(None).unwrap();
-
-
-    // println!("{}", res1);
-
     // let sid2 = req.send(Method::GET, "https://cn.bing.com/search?q=3516541635&rdr=1&rdrig=4B500EC883E54B3881736EA98E8C2AF4", None).unwrap();
     // let res2 = req.recv(sid2).unwrap();
     // let res2 = req.post("https://www.dola.com/passport/web/send_code", None).unwrap();

@@ -78,6 +78,7 @@ impl Default for Connection {
 }
 
 impl Connection {
+    const RESUMPTION: [u8; 4] = [0, 41, 0, 2];
     pub fn new(session: TlsSession, key_log: Option<Arc<String>>, quic: bool) -> Connection {
         Connection {
             decryptor: AeadCtx::none(),
@@ -141,7 +142,12 @@ impl Connection {
         self.transcript.init(self.suite)?;
 
         let hrr = server_hello.random() == Transcript::HRR_MAGIC;
-        let share_secret = self.handle_extension(server_hello.extend_reader())?;
+        let reader = server_hello.extend_reader();
+        if self.version == Version::TLS_1_3 {
+            self.transcript.derived.resumption = reader.inner().windows(4)
+                .position(|w| w == Self::RESUMPTION).is_some();
+        }
+        let share_secret = self.handle_extension(reader)?;
         if hrr {
             self.transcript.inner_hello.reset();
             if self.named_curve.pubkey_len() > 1000 && self.transcript.inner_hello.capacity() < 1000 {
@@ -277,7 +283,7 @@ impl Connection {
     pub fn set_by_session_ticket(&mut self, ticket: SessionTicket) -> RlsResult<()> {
         let derived = &mut self.transcript.derived;
         derived.session.age_aad = ticket.age_aad();
-        derived.session.ticket = Buf::Vec(ticket.ticket().to_vec());
+        derived.session.identity = Buf::Vec(ticket.ticket().to_vec());
         if self.version == Version::TLS_1_3 {
             derived.session.ticket_issue = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)
                 .map(|x| x.as_millis()).unwrap_or(0) as u64;
@@ -577,7 +583,7 @@ mod tests {
 
     #[test]
     fn test_conn_struct() {
-        assert_eq!(size_of::<Connection>(), 1624);
+        assert_eq!(size_of::<Connection>(), 1736);
         assert_eq!(align_of::<Connection>(), 8);
         assert_eq!(mem::offset_of!(Connection, decryptor), 0);
         assert_eq!(mem::offset_of!(Connection, encryptor), 184);
@@ -594,8 +600,8 @@ mod tests {
         assert_eq!(mem::offset_of!(Connection, alpn), 592);
         assert_eq!(mem::offset_of!(Connection, server_name), 624);
         assert_eq!(mem::offset_of!(Connection, transcript), 664);
-        assert_eq!(mem::offset_of!(Connection, exchange_pub_key), 1544);
-        assert_eq!(mem::offset_of!(Connection, certificates), 1576);
-        assert_eq!(mem::offset_of!(Connection, root_stores), 1600);
+        assert_eq!(mem::offset_of!(Connection, exchange_pub_key), 1656);
+        assert_eq!(mem::offset_of!(Connection, certificates), 1688);
+        assert_eq!(mem::offset_of!(Connection, root_stores), 1712);
     }
 }

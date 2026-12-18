@@ -500,7 +500,7 @@ mod tests {
         let mut writer = Writer::with_capacity(4096);
         let mut session = TlsSession::default();
         session.age_aad = 232435;
-        session.ticket = Buf::Vec(rand::random::<[u8; 274]>().to_vec());
+        session.identity = Buf::Vec(rand::random::<[u8; 274]>().to_vec());
         let mut connection = Connection::new_client(session, None, false);
         let sni = "www.baidu.com";
         finger.build_client_hello(&mut RecordParam {
@@ -534,7 +534,7 @@ mod tests {
         let mut writer = Writer::with_capacity(4096);
         let mut session = TlsSession::default();
         session.age_aad = 232435;
-        session.ticket = Buf::Vec(rand::random::<[u8; 274]>().to_vec());
+        session.identity = Buf::Vec(rand::random::<[u8; 274]>().to_vec());
         let mut connection = Connection::new_client(session, None, true);
         let sni = "www.baidu.com";
         finger.build_client_hello(&mut RecordParam {

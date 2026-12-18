@@ -51,7 +51,7 @@ async fn main() {
         .with_verify(false)
         .with_key_log("2.log")
         .with_auto_redirect(false)
-        // .with_proxy(Proxy::Null)
+        .with_version(Version::TLS_1_2)
         .with_alpn(ALPN::HTTP20)
         .with_header_json(headers)
         // .with_mtls(vec![], RsaKey::none(), Some(vec![cert]))
@@ -95,7 +95,8 @@ async fn main() {
     // let res1 = req.get("https://www.bing.com", None).await.unwrap();
     // let res1 = req.get("https://202.89.233.101".sni("cn.bing.com"), None).await.unwrap();
     // let res1=req.get("https://m.so.com",None).await.unwrap();
-    // println!("{}", res1);
+    let res1 = req.get("https://httpbin.reqrio.com", None).await.unwrap();
+    println!("{}", res1);
 
 
     // req.set_auto_redirect(false);

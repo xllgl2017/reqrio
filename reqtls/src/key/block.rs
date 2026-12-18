@@ -1,4 +1,4 @@
-use crate::{rand, Buf, CipherSuite, Version, HashType};
+use crate::{rand, Buf, CipherSuite, Version, HashType, DigestError, Hkdf};
 use std::fmt::{Debug, Formatter};
 
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -11,7 +11,8 @@ pub enum KeyType {
 #[repr(C)]
 #[derive(Clone)]
 pub struct TlsSession {
-    pub(crate) ticket: Buf<'static>,
+    ///ticket for tls12 and resumption psk for tls1.3 or identity external psk for tls1.3
+    pub(crate) identity: Buf<'static>,
     pub(crate) session_id: Buf<'static>,
     pub(crate) ticket_issue: u64,
     pub(crate) age_aad: u32,
@@ -33,13 +34,13 @@ impl Default for TlsSession {
 impl Debug for TlsSession {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TlsSession")
-            .field("ticket", &self.ticket)
+            .field("ticket", &self.identity)
             .field("session_id", &self.session_id)
             .field("ticket_issue", &self.ticket_issue)
             .field("age_aad", &self.age_aad)
             .field("hash", &self.hash)
             .field("master_secret", &hex::encode(self.master_secret()))
-            .field("psk",&hex::encode(self.psk()))
+            .field("psk", &hex::encode(self.psk()))
             .finish()
     }
 }
@@ -47,7 +48,7 @@ impl Debug for TlsSession {
 impl TlsSession {
     pub const fn new(session_id: Vec<u8>) -> TlsSession {
         TlsSession {
-            ticket: Buf::new_ref(&[]),
+            identity: Buf::new_ref(&[]),
             session_id: Buf::Vec(session_id),
             ticket_issue: 0,
             age_aad: 0,
@@ -59,8 +60,16 @@ impl TlsSession {
         }
     }
 
+    pub fn set_identify(&mut self, identify: Vec<u8>) {
+        self.identity = Buf::Vec(identify);
+    }
+
+    pub fn set_ticket(&mut self, ticket: Vec<u8>) {
+        self.identity = Buf::Vec(ticket);
+    }
+
     pub const fn ticket(&self) -> &[u8] {
-        self.ticket.as_slice()
+        self.identity.as_slice()
     }
     pub const fn session_id(&self) -> &[u8] {
         self.session_id.as_slice()
@@ -87,6 +96,41 @@ impl TlsSession {
     pub fn set_session_id(&mut self, session_id: &[u8]) {
         if session_id.is_empty() { return; }
         self.session_id = Buf::Vec(session_id.to_vec());
+    }
+
+    ///use external psk for resumption
+    pub fn from_identify(identify: Vec<u8>, psk_in: &[u8], hash: HashType, ticket_issue: u64, age_aad: u32) -> Result<TlsSession, DigestError> {
+        let mut session_id = vec![0; 32];
+        rand::fill(&mut session_id);
+        let mut psk = [0; 64];
+        psk[..psk_in.len()].copy_from_slice(psk_in);
+        let mut session = TlsSession {
+            session_id: Buf::Vec(session_id),
+            identity: Buf::Vec(identify),
+            ticket_issue,
+            psk,
+            hash,
+            master_secret: [0; 64],
+            age_aad,
+            psk_len: psk_in.len(),
+            master_secret_len: hash.hash_size(),
+        };
+        session.build(true)?;
+        Ok(session)
+    }
+
+    pub(crate) fn build(&mut self, ext: bool) -> Result<(), DigestError> {
+        let mut hkdf = Hkdf::new(&[], self.psk(), self.hash)?;
+        let mut binder_key = vec![0; self.hash.hash_size()];
+        let label = match ext {
+            true => "tls13 ext binder",
+            false => "tls13 res binder",
+        };
+        hkdf.hkdf(label, self.hash.tls13_secret()?, &mut binder_key)?;
+
+        let mut hkdf = Hkdf::from_prk(binder_key, self.hash);
+        hkdf.hkdf("tls13 finished", &[], self.finished_key_mut())?;
+        Ok(())
     }
 }
 
