@@ -43,6 +43,8 @@ pub struct ClientConfig<'a> {
     pub session: Option<TlsSession>,
     /// TLS version.
     pub version: Version,
+    ///signature context for mldsa44/65/87
+    pub sig_context: &'static [u8],
 }
 
 

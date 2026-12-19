@@ -99,7 +99,7 @@ impl<'a, S> QUICConnect<'a, S> {
                 hello_retrying: &mut state.hello_retrying,
                 write_buffer: &mut state.tls_write_buffer,
                 conn: state.conn.tls_conn(),
-            }, Some(&mut self.config), message, Version::TLS_1_3)?;
+            }, Some(&mut self.config), message)?;
             if is_server_hello && !state.hello_retrying {
                 self.state.conn.make_sample_cipher(KeyType::Handshake)?;
                 self.state.current = PacketType::Handshake;

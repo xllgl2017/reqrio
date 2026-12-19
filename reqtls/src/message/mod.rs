@@ -35,8 +35,8 @@ pub struct Message<'a> {
 impl<'a> Debug for Message<'a> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut message = f.debug_struct("Message");
-        message.field("encoded", &self.encoded);
         message.field("parsed", &self.parsed);
+        message.field("encoded", &self.encoded);
         message.finish()
     }
 }
@@ -111,7 +111,7 @@ impl<'a> MessageParsed<'a> {
             HandshakeType::ClientKeyExchange => Ok(MessageParsed::ClientKeyExchange(ClientKeyExchange::from_reader(reader, alg)?)),
             HandshakeType::NewSessionTicket => Ok(MessageParsed::NewSessionTicket(SessionTicket::from_reader(reader, version)?)),
             HandshakeType::CertificateStatus => Ok(MessageParsed::CertificateStatus(CertificateStatus::from_reader(handshake_type, reader)?)),
-            HandshakeType::CertificateRequest => Ok(MessageParsed::CertificateRequest(CertificateRequest::from_reader(handshake_type, reader)?)),
+            HandshakeType::CertificateRequest => Ok(MessageParsed::CertificateRequest(CertificateRequest::from_reader(handshake_type, reader, version).unwrap())),
             HandshakeType::CertificateVerify => Ok(MessageParsed::CertificateVerify(CertificateVerify::from_reader(handshake_type, reader)?)),
             HandshakeType::Finish => {
                 let len = reader.read_u24()? as usize;

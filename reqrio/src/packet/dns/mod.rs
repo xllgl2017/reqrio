@@ -234,26 +234,26 @@ impl<'a> DNS<'a> {
     pub fn from_bytes(reader: &'a [u8]) -> Result<DNS<'a>, BufferError> {
         let mut reader = Reader::from_slice(reader);
         if reader.size() < 12 { return Err(BufferError::Insufficient); }
-        let tid = reader.read_u16().unwrap();
-        let flag = DNSFlag::from_reader(reader.read_slice(2).unwrap());
+        let tid = reader.read_u16()?;
+        let flag = DNSFlag::from_reader(reader.read_slice(2)?);
         reader.set_position(4);
-        let questions = reader.read_u16().unwrap();
-        let answer = reader.read_u16().unwrap();
-        let authority = reader.read_u16().unwrap();
-        let additional = reader.read_u16().unwrap();
+        let questions = reader.read_u16()?;
+        let answer = reader.read_u16()?;
+        let authority = reader.read_u16()?;
+        let additional = reader.read_u16()?;
 
 
         //query
         let mut queries = vec![];
         for _ in 0..questions {
-            let query = DNSQuery::from_bytes(&mut reader).unwrap();
+            let query = DNSQuery::from_bytes(&mut reader)?;
             queries.push(query);
         }
 
         //answer
         let mut answers = vec![];
         for _ in 0..answer {
-            let answer = DNSAnswer::from_reader(&mut reader).unwrap();
+            let answer = DNSAnswer::from_reader(&mut reader)?;
             answers.push(answer)
         }
 
@@ -261,7 +261,7 @@ impl<'a> DNS<'a> {
         let mut authorities = vec![];
 
         for _ in 0..authority {
-            let authority = Authoritative::from_reader(&mut reader).unwrap();
+            let authority = Authoritative::from_reader(&mut reader)?;
             authorities.push(authority)
         }
         //add
@@ -269,7 +269,7 @@ impl<'a> DNS<'a> {
 
         for _ in 0..additional {
             // println!("222={:x?}", &reader[reader.position()..]);
-            let add = Additional::from_reader(&mut reader).unwrap();
+            let add = Additional::from_reader(&mut reader)?;
             // println!("{:#?}", add);
             adds.push(add)
         }

@@ -24,6 +24,38 @@ fn test_log() {
     set_max_level(LevelFilter::Trace);
 }
 
+pub fn build_finger(
+    suites: Vec<CipherSuite>,
+    groups: Vec<NamedCurve>,
+    sig_algs: Vec<SignatureAlgorithm>,
+    alps: Vec<ALPN>,
+    versions: Vec<Version>,
+) -> Fingerprint {
+    let tls = TlsFinger::Custom {
+        record_version: Version::TLS_1_0,
+        message_version: Version::TLS_1_2,
+        suites,
+        extensions: vec![
+            Extension::StatusRequest(StatusRequest::OCSP),
+            Extension::SupportedGroups(groups.clone()),
+            Extension::EcPointFormats(vec![EcPointFormat::UNCOMPRESSED]),
+            Extension::SignatureAlgorithms(sig_algs),
+            Extension::SignedCertificateTimestamp,
+            Extension::ExtendedMasterSecret,
+            Extension::CompressionCertificate(vec![CompressionMethod::NULL]),
+            Extension::SessionTicket,
+            Extension::SupportedVersions(versions),
+            Extension::PskKeyExchangeModes(vec![PskMode::PSK_DHE_KE]),
+            Extension::KeyShare(groups.into_iter().map(KeyEntry::new).collect()),
+            Extension::ApplicationSettings(alps.clone()),
+            Extension::ServerName(vec![ServerName::HOSTNAME]),
+            Extension::ApplicationLayerProtocolNegotiation(alps),
+            Extension::PreShareKey
+        ],
+    };
+    Fingerprint::new_tls(tls, TOKEN.as_str())
+}
+
 fn main() {
     #[cfg(feature = "log")]
     test_log();
@@ -47,17 +79,46 @@ fn main() {
     // println!("{}", proxy);
 
 
-    let ch = hex::decode("010001fc030336c13cb75e2cb58c62b77e37f8daa3bbaa6b1146d4ea92dcea6ae3cd6edac05e204f8d89e9e5f0a4b7adb37a403854dcc61f89e2c637b36ae98878ea3daf18345e0024130213031301c02cc030c02bc02fcca9cca8c024c028c023c027009f009e006b006700ff0100018f0000000e000c00000962622e636f6d2e6272000b000403000102000a00160014001d0017001e00190018010001010102010301040010000b000908687474702f312e31001600000017000000310000000d002a0028040305030603080708080809080a080b080408050806040105010601030303010302040205020602002b00050403040303002d00020101003300260024001d00204d584a5b16d4fc94d89aee57ede4dddb1d4cae2bcab820819b1f12f47462ac5c001500d5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000").unwrap();
-    let fingerprint = Fingerprint::from_client_hello(Version::TLS_1_0, ch, TOKEN.as_str()).unwrap();
+    // let ch = hex::decode("010001fc030336c13cb75e2cb58c62b77e37f8daa3bbaa6b1146d4ea92dcea6ae3cd6edac05e204f8d89e9e5f0a4b7adb37a403854dcc61f89e2c637b36ae98878ea3daf18345e0024130213031301c02cc030c02bc02fcca9cca8c024c028c023c027009f009e006b006700ff0100018f0000000e000c00000962622e636f6d2e6272000b000403000102000a00160014001d0017001e00190018010001010102010301040010000b000908687474702f312e31001600000017000000310000000d002a0028040305030603080708080809080a080b080408050806040105010601030303010302040205020602002b00050403040303002d00020101003300260024001d00204d584a5b16d4fc94d89aee57ede4dddb1d4cae2bcab820819b1f12f47462ac5c001500d5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000").unwrap();
+    // let fingerprint = Fingerprint::from_client_hello(Version::TLS_1_0, ch, TOKEN.as_str()).unwrap();
+    let fingerprint = build_finger(vec![
+        CipherSuite::TLS_AES_128_GCM_SHA256,
+        CipherSuite::TLS_AES_256_GCM_SHA384,
+        CipherSuite::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+        CipherSuite::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+    ], vec![
+        NamedCurve::X25519,
+        NamedCurve::X25519MLKEM768,
+        NamedCurve::SecP256r1,
+        NamedCurve::SecP384r1
+    ], vec![
+        SignatureAlgorithm::MLDSA44,
+        SignatureAlgorithm::MLDSA65,
+        SignatureAlgorithm::MLDSA87,
+        SignatureAlgorithm::RSA_PKCS1_SHA1,
+        SignatureAlgorithm::RSA_PKCS1_SHA256,
+        SignatureAlgorithm::RSA_PKCS1_SHA384,
+        SignatureAlgorithm::RSA_PKCS1_SHA512,
+        SignatureAlgorithm::ECDSA_SECP256R1_SHA256,
+        SignatureAlgorithm::ECDSA_SECP384R1_SHA384,
+        SignatureAlgorithm::ECDSA_SECP521R1_SHA512,
+        SignatureAlgorithm::RSA_PSS_PSS_SHA256,
+        SignatureAlgorithm::RSA_PSS_PSS_SHA384,
+        SignatureAlgorithm::RSA_PSS_PSS_SHA512,
+        SignatureAlgorithm::RSA_PSS_RSAE_SHA256,
+        SignatureAlgorithm::RSA_PSS_RSAE_SHA384,
+        SignatureAlgorithm::RSA_PSS_RSAE_SHA512,
+    ], vec![ALPN::HTTP20, ALPN::HTTP11], vec![Version::TLS_1_2, Version::TLS_1_3],
+    );
     let mut req = ScReq::new()
         .with_alpn(ALPN::HTTP30)
-        .with_verify(true)
+        .with_verify(false)
         .with_timeout(Timeout::new_same(60000, 1))
-        .with_key_log("2.log")
-        .with_ech(true)
+        // .with_key_log("2.log")
+        .with_ech(false)
         .with_auto_redirect(false)
-        // .with_env_key_log()
         // .with_fingerprint(fingerprint)
+        .with_env_key_log()
         // .with_proxy(proxy)
         // .with_proxy(Proxy::try_from("http://36.150.202.148:10951").unwrap())
         // .with_mtls(certs, key)
@@ -83,6 +144,8 @@ fn main() {
         "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
     };
     req.set_headers_json(headers);
+
+
     // let res1 = req.get("https://img-s-msn-com.akamaized.net", None).unwrap();
     // let url = "https://ts3.tc.mm.bing.net/th/id/ODF.dsR0yzVOEBuWxCU9cjAM4Q?w=32&h=32&qlt=96&pcl=fffffa&o=6&pid=1.2";
     // let sid1 = req.send(Method::GET, url, None).unwrap();
@@ -116,21 +179,18 @@ fn main() {
 
     // let res1 = req.get("https://bb.com.br/", None).unwrap();
 
+    // let res1 = req.get("https://pqc.pqcrypta.com/", None).unwrap();
     let res1 = req.get("https://cn.bing.com", None).unwrap();
     // let res1 = req.get("https://bing.com/", None).unwrap();
     // let res1 = req.get("https://crypto.cloudflare.com/", None).unwrap();
-    // let res1=req.get("https://httpbin.org/bytes/65536",None).unwrap();
     // let session = req.tls_session().cloned();
     // println!("{:#?}", session);
     // req.set_tls_session(session);
     // req.re_conn(None).unwrap();
     // let res1 = req.get("https://signin.aws.amazon.com/signup?request_type=register", None).unwrap();
-    assert_eq!(res1.status(), HttpStatus::OK);
+    // assert_eq!(res1.status(), HttpStatus::OK);
     // let j = res1.json().unwrap();ip.dst == 192.168.34.19
     // assert!(j["slideshow"].is_object());
-
-    println!("{}", res1);
-
     // let sid2 = req.send(Method::GET, "https://cn.bing.com/search?q=3516541635&rdr=1&rdrig=4B500EC883E54B3881736EA98E8C2AF4", None).unwrap();
     // let res2 = req.recv(sid2).unwrap();
     // let res2 = req.post("https://www.dola.com/passport/web/send_code", None).unwrap();

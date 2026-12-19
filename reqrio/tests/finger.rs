@@ -28,7 +28,7 @@ pub fn build_finger(
             Extension::SignedCertificateTimestamp,
             Extension::ExtendedMasterSecret,
             Extension::CompressionCertificate(vec![CompressionMethod::NULL]),
-            Extension::SessionTicket(Buf::default()),
+            Extension::SessionTicket,
             Extension::SupportedVersions(versions),
             Extension::PskKeyExchangeModes(vec![PskMode::PSK_DHE_KE]),
             Extension::KeyShare(groups.into_iter().map(KeyEntry::new).collect()),

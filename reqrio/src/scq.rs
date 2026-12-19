@@ -27,6 +27,7 @@ pub struct ScReq {
     responses: HashMap<u64, StreamMessage>,
     recv_ids: HashSet<u64>,
     version: Version,
+    sig_context: &'static [u8],
 }
 
 impl Default for ScReq {
@@ -50,6 +51,7 @@ impl Default for ScReq {
             responses: HashMap::with_capacity(20),
             recv_ids: HashSet::new(),
             version: Version::TLS_1_3,
+            sig_context: &[],
         }
     }
 }
@@ -223,6 +225,7 @@ impl ScReq {
                 key_log: self.key_log.clone(),
                 session: self.tls_session.take(),
                 version: self.version,
+                sig_context: self.sig_context,
             };
             let param = ConnParam {
                 url: url.unwrap_or(&self.url),
@@ -373,5 +376,9 @@ impl ReqExt for ScReq {
         self.ignore_order = keep_sort;
         self.header.set_by_keys(headers, keep_sort)?;
         Ok(())
+    }
+
+    fn set_sig_ctx(&mut self, sig_ctx: &'static [u8]) {
+        self.sig_context = sig_ctx;
     }
 }

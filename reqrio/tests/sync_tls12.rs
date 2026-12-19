@@ -157,5 +157,6 @@ fn test_tls_reuse() {
     req.re_conn(None).unwrap();
     req.get("https://httpbin.reqrio.com", None).unwrap();
     let conn = req.http_stream_mut().stream_mut().unwrap().tls_conn().unwrap();
+    assert_eq!(conn.version(), Version::TLS_1_2);
     assert!(conn.certs().is_empty())
 }

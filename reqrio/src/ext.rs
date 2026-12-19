@@ -175,6 +175,14 @@ pub trait ReqExt: Sized {
     }
 
     fn set_header_keys(&mut self, headers: Vec<HeaderItem>, keep_sort: bool) -> HlsResult<()>;
+
+    //set CertificateVerify sign context for mldsa44/65/87
+    fn with_sig_ctx(mut self, sig_ctx: &'static [u8]) -> Self {
+        self.set_sig_ctx(sig_ctx);
+        self
+    }
+
+    fn set_sig_ctx(&mut self, sig_ctx: &'static [u8]);
 }
 
 pub(crate) trait ReqPriExt: ReqExt {

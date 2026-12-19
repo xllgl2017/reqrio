@@ -4,6 +4,8 @@ use crate::error::RlsResult;
 use crate::{u24, BufferError, CertType, CompressionMethod, Reader, SignatureAlgorithm, Version, Writer, Certificate};
 #[cfg(debug_assertions)]
 use std::fmt::Debug;
+use std::os::raw::c_void;
+use std::ptr::null;
 
 #[cfg_attr(debug_assertions, derive(Debug))]
 pub struct Certificates<'a> {
@@ -129,6 +131,10 @@ pub struct CertificateRequest<'a> {
     cert_type: Vec<CertType>,
     hashes: Vec<SignatureAlgorithm>,
     distinguished_name: Buf<'a>,
+    //for tls1.3
+    req_ctx: Buf<'a>,
+    extend_len: u16,
+    extension: *const c_void,
 }
 
 impl<'a> Default for CertificateRequest<'a> {
@@ -138,6 +144,9 @@ impl<'a> Default for CertificateRequest<'a> {
             cert_type: vec![],
             hashes: vec![],
             distinguished_name: Buf::default(),
+            req_ctx: Buf::default(),
+            extend_len: 0,
+            extension: null(),
         }
     }
 }
@@ -161,21 +170,33 @@ impl<'a> CertificateRequest<'a> {
         res
     }
 
-    pub fn from_reader(ht: HandshakeType, reader: &mut Reader<'a>) -> RlsResult<CertificateRequest<'a>> {
+    pub fn from_reader(ht: HandshakeType, reader: &mut Reader<'a>, version: Version) -> RlsResult<CertificateRequest<'a>> {
         let mut res = CertificateRequest {
             handshake_type: ht,
             ..Default::default()
         };
         reader.read_u24()?;
-        for _ in 0..reader.read_u8()? {
-            res.cert_type.push(CertType::new(reader.read_u8()? as _));
+        match version {
+            Version::TLS_1_2 => {
+                for _ in 0..reader.read_u8()? {
+                    res.cert_type.push(CertType::new(reader.read_u8()? as _));
+                }
+                let len = reader.read_u16()?;
+                for _ in (0..len).step_by(2) {
+                    res.hashes.push(SignatureAlgorithm::new(reader.read_u16()?));
+                }
+                let len = reader.read_u16()?;
+                res.distinguished_name = Buf::new_ref(reader.read_slice(len as usize)?);
+            }
+            Version::TLS_1_3 => {
+                let ctx_len = reader.read_u8()? as usize;
+                res.req_ctx = Buf::new_ref(reader.read_slice(ctx_len)?);
+                res.extend_len = reader.read_u16()?;
+                res.extension = reader.read_slice(res.extend_len as usize)?.as_ptr() as *const _;
+            }
+            _ => unreachable!()
         }
-        let len = reader.read_u16()?;
-        for _ in (0..len).step_by(2) {
-            res.hashes.push(SignatureAlgorithm::new(reader.read_u16()?));
-        }
-        let len = reader.read_u16()?;
-        res.distinguished_name = Buf::new_ref(reader.read_slice(len as usize)?);
+
         Ok(res)
     }
 
@@ -203,8 +224,12 @@ impl<'a> CertificateRequest<'a> {
         &self.hashes
     }
 
-    pub fn into_hashes(self) -> Vec<SignatureAlgorithm> {
+    pub fn into_sig_algs(self) -> Vec<SignatureAlgorithm> {
         self.hashes
+    }
+
+    pub fn extend_reader(&self) -> Reader<'a> {
+        Reader::from_ptr(self.extension as *const u8, self.extend_len as usize)
     }
 }
 
@@ -261,7 +286,7 @@ impl<'a> CertificateVerify<'a> {
         self.sign = sign;
     }
 
-    pub fn hash(&self) -> SignatureAlgorithm {
+    pub fn sig_alg(&self) -> SignatureAlgorithm {
         self.sign_hash
     }
 
