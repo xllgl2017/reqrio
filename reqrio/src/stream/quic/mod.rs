@@ -44,6 +44,7 @@ pub(crate) struct DetectTime {
     pub(crate) lastest_rtt: Duration,
     pub(crate) smoothed_rtt: Duration,
     pub(crate) loss_delay: Duration,
+    // Defaults to 25 ms; currently fixed here until negotiation is added later.
     pub(crate) max_ack_delay: Duration,
     pub(crate) ack_delay: Duration,
     pub(crate) min_rtt: Duration,
@@ -141,8 +142,9 @@ impl<S> QUICStream<S> {
     }
 
     pub fn build_ack(&mut self, must: bool) -> Option<Buffer> {
-        if !self.conn.recv_nums().need_ack() && !must { return None; }
+        if !self.conn.recv_nums().need_ack(self.detect_time.max_ack_delay) && !must { return None; }
         let seq = self.conn.seq;
+        let delay = self.conn.recv_nums().last_recv.elapsed().as_micros() / 8;
         let mut ranges = self.conn.recv_nums_mut().ranges(seq);
         let max_range = ranges.pop()?;
         ranges.reverse();
@@ -158,7 +160,7 @@ impl<S> QUICStream<S> {
         let mut buffer = self.alloc_buffer();
         QUICFrame::Ack {
             largest_acknowledged: max_range.end,
-            ack_delay: 200,
+            ack_delay: delay as u64,
             ack_range_count: ack_range.len() as u64,
             first_ack_range: max_range.end - max_range.start,
             ack_range,
@@ -229,6 +231,7 @@ impl<S> QUICStream<S> {
     }
 
     fn handle_ack(&mut self, largest_acknowledged: u64, first_ack_range: u64, ack_range: Vec<AckRange>, ack_delay: u64) -> Result<(), QUICError> {
+        self.conn.recv_nums_mut().last_recv = Instant::now();
         #[cfg(all(debug_assertions, feature = "log"))]
         trace!("[QUIC ACK] largest={}; first={}; range={:?}",largest_acknowledged, first_ack_range, ack_range);
         let mut check_range = |range: Range<u64>| {
@@ -257,7 +260,7 @@ impl<S> QUICStream<S> {
         let mut reader = Reader::from_slice(buffer.filled());
         let mut buf_ref = 0;
         while reader.unread_len() > 0 {
-            let frame = QUICFrame::from_reader(&mut reader).unwrap();
+            let frame = QUICFrame::from_reader(&mut reader)?;
             // println!("{:?}", frame);
             match frame {
                 QUICFrame::Ack {
@@ -308,6 +311,7 @@ impl<S> QUICStream<S> {
                     }
                     self.lost_packets.retain(|x| x.flag.packet_type() != PacketType::Handshake &&
                         x.flag.packet_type() != PacketType::Initial);
+                    self.conn.recv_nums_mut().last_sent = Instant::now();
                 }
                 QUICFrame::Ping |
                 QUICFrame::Padding(_) |

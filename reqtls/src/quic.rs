@@ -93,9 +93,8 @@ pub struct QUICRange {
     mapping: usize,
     pub ranges: Vec<QUICNum>,
     largest: u64,
-    sent_largest: u64,
-    last_sent: Instant,
-    max_ack_delay: Duration,
+    pub last_sent: Instant,
+    pub last_recv: Instant,
     updated: bool,
 }
 
@@ -105,9 +104,8 @@ impl Default for QUICRange {
             mapping: 0,
             ranges: Vec::with_capacity(100),
             largest: 0,
-            sent_largest: 0,
             last_sent: Instant::now(),
-            max_ack_delay: Duration::from_micros(209877),
+            last_recv: Instant::now(),
             updated: false,
         }
     }
@@ -152,9 +150,9 @@ impl QUICRange {
         res
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.ranges.is_empty() || self.largest == self.sent_largest
-    }
+    // pub fn is_empty(&self) -> bool {
+    //     self.ranges.is_empty() || self.largest == self.sent_largest
+    // }
 
     pub fn clear(&mut self) {
         let range = &self.ranges[self.ranges.len() - 1];
@@ -169,9 +167,9 @@ impl QUICRange {
         self.ranges.retain(|x| !x.ack_nums.contains(&num));
     }
 
-    pub fn need_ack(&self) -> bool {
+    pub fn need_ack(&self, max_ack_delay: Duration) -> bool {
         // Defaults to 25 ms; currently fixed here until negotiation is added later.
-        self.last_sent.elapsed() >= self.max_ack_delay && self.updated
+        self.last_sent.elapsed() >= max_ack_delay && self.updated
     }
 }
 

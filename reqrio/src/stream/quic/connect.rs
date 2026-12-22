@@ -70,11 +70,7 @@ impl<'a, S> QUICConnect<'a, S> {
         self.state.current = PacketType::Initial;
         self.state.lost_packets.clear();
         self.state.sent_packets.clear();
-        // self.state.tls_write_buffer.reset();
-        // self.state.conn.make_initial_cipher(true)?;
-        // self.state.tls_write_buffer.reset_offset(5..self.hello_len);
         self.build_client_hello(true)
-        // Ok(())
     }
 
     fn handshake_finish(&mut self) -> Result<QUICStream<S>, QUICError> {
@@ -112,13 +108,12 @@ impl<'a, S> QUICConnect<'a, S> {
                     state.idle_buffer.push((state.buffer_size + 1, packet.buffer));
                     state.buffer_size += 1;
                 }
-                let keys=state.sent_packets.keys().cloned().collect::<Vec<_>>();
+                let keys = state.sent_packets.keys().cloned().collect::<Vec<_>>();
                 for key in keys {
-                    if let Some(packet)=state.sent_packets.remove(&key){
+                    if let Some(packet) = state.sent_packets.remove(&key) {
                         state.idle_buffer.push((state.buffer_size + 1, packet.buffer));
                         state.buffer_size += 1;
                     }
-
                 }
                 return Ok(());
             }
@@ -167,7 +162,7 @@ impl<'a> QUICConnect<'a, std::net::UdpSocket> {
 
             if self.state.handshake_finish { break; }
             let off = self.state.read_next_packet().wait()?;
-            if self.state.conn.recv_nums().need_ack() && let Some(ack) = self.state.build_ack(true) {
+            if self.state.conn.recv_nums().need_ack(self.state.detect_time.max_ack_delay) && let Some(ack) = self.state.build_ack(true) {
                 self.state.send(ack, QUICFlag::new(PacketType::Handshake), true)?;
             };
             match self.state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
@@ -220,7 +215,7 @@ impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
                 }
                 Poll::Ready(off) => off,
             };
-            let pending = if connector.state.conn.recv_nums().need_ack() &&
+            let pending = if connector.state.conn.recv_nums().need_ack(connector.state.detect_time.max_ack_delay) &&
                 let Some(ack) = connector.state.build_ack(true) {
                 connector.state.make_message(ack, QUICFlag::new(PacketType::Handshake), true)?;
                 connector.state.poll_flush(cx)?.is_pending()
