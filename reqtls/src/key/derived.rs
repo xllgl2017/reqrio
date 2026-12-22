@@ -104,7 +104,7 @@ impl DerivedKey {
 
     pub fn make_handshake_traffic_secret(&mut self, share_secret: Vec<u8>, session_hash: &[u8]) -> RlsResult<()> {
         #[cfg(all(debug_assertions, feature = "log"))]
-        trace!("[MakeHandshakeTraffic] hash={:?}; resumption={}",self.hash,self.resumption);
+        trace!("[MakeHandshakeTraffic] hash={:?}; resumption={}; ech={}",self.hash,self.resumption,self.ech_accepted);
         if !self.resumption { self.session.psk_mut().fill(0); }
         let mut derived_hkdf = Hkdf::new(&[], self.session.psk(), self.hash)?;
         let mut derived = vec![0; self.hash.hash_size()];

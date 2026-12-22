@@ -25,6 +25,7 @@ pub enum TrpErrKind {
     NO_VIABLE_PATH = 0x10,
     //0x0100 - 0x01ff
     CRYPTO_ERROR(u16),
+    Unknown(u64),
 }
 
 impl From<u16> for TrpErrKind {
@@ -170,6 +171,7 @@ impl From<u64> for QUICFrameType {
             0x18 => QUICFrameType::NewConnectionId,
             0x1c => QUICFrameType::ConnectionCloseTrp,
             0x1e => QUICFrameType::HandshakeDone,
+            0x1d => QUICFrameType::ConnectionCloseApp,
             _ => {
                 println!("{:x?}", typ);
                 unreachable!()
@@ -234,7 +236,10 @@ pub enum QUICFrame<'a> {
         frame_typ: u64,
         reason: &'a str,
     },
-    ConnectionCloseApp,
+    ConnectionCloseApp {
+        err_code: TrpErrKind,
+        reason: &'a str,
+    },
     HandshakeDone,
 }
 
@@ -320,6 +325,14 @@ impl<'a> QUICFrame<'a> {
                 Ok(QUICFrame::ConnectionCloseTrp {
                     err_code: err_code.into(),
                     frame_typ,
+                    reason: reader.read_str(reason_len)?,
+                })
+            }
+            QUICFrameType::ConnectionCloseApp => {
+                let err_code = quic::read_variant(reader)?;
+                let reason_len = quic::read_variant(reader)? as usize;
+                Ok(QUICFrame::ConnectionCloseApp {
+                    err_code: TrpErrKind::Unknown(err_code),
                     reason: reader.read_str(reason_len)?,
                 })
             }

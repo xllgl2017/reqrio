@@ -62,7 +62,7 @@ impl Response {
 
 impl Display for Response {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        if !self.alpn.is_empty() {
+        if self.alpn == ALPN::HTTP11 {
             write!(f, "{} {} {}", self.alpn, self.status.code(), self.status.spec())?;
             write!(f, "\r\n")?;
         }

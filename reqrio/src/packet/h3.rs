@@ -242,13 +242,13 @@ pub enum H3Stream {
     BidirectionalStream,
 }
 
-impl From<usize> for H3Stream {
-    fn from(val: usize) -> H3Stream {
+impl From<u64> for H3Stream {
+    fn from(val: u64) -> H3Stream {
         match val {
             0x00 => H3Stream::Control,
             0x02 => H3Stream::QPackEncoder,
             0x03 => H3Stream::QPackDecoder,
-            _ => H3Stream::Reserved(val as u64),
+            _ => H3Stream::Reserved(val),
         }
     }
 }

@@ -417,7 +417,7 @@ impl<'a> QUICStreamConnect<'a, std::net::UdpSocket> {
         let mut writer = stream.alloc_buffer();
         self.build_settings(&mut writer)?;
         let offset = writer.len();
-        stream.write_packet(writer, QUICFlag::new(PacketType::ShortHeader)).wait()?;
+        stream.write_packet(writer, QUICFlag::new(PacketType::ShortHeader),false).wait()?;
         Ok(HTTPStream::SyncH3(HTTP3Stream::new(stream, offset)))
     }
 }
@@ -435,7 +435,7 @@ impl<'a> Future for QUICStreamConnect<'a, tokio::net::UdpSocket> {
                     let mut writer = stream.alloc_buffer();
                     connector.build_settings(&mut writer)?;
                     connector.offset = writer.len();
-                    stream.make_message(writer, QUICFlag::new(PacketType::ShortHeader))?;
+                    stream.make_message(writer, QUICFlag::new(PacketType::ShortHeader),false)?;
                     if stream.poll_flush(cx)?.is_pending() {
                         connector.stream = Some(stream);
                         return Poll::Pending;

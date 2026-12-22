@@ -68,6 +68,8 @@ impl<'a, S> QUICConnect<'a, S> {
         self.state.udp_read_buffer.reset();
         self.state.packet_offsets.clear();
         self.state.current = PacketType::Initial;
+        self.state.lost_packets.clear();
+        self.state.sent_packets.clear();
         // self.state.tls_write_buffer.reset();
         // self.state.conn.make_initial_cipher(true)?;
         // self.state.tls_write_buffer.reset_offset(5..self.hello_len);
@@ -101,11 +103,23 @@ impl<'a, S> QUICConnect<'a, S> {
                 conn: state.conn.tls_conn(),
             }, Some(&mut self.config), message)?;
             if is_server_hello && !state.hello_retrying {
-                self.state.conn.make_sample_cipher(KeyType::Handshake)?;
-                self.state.current = PacketType::Handshake;
-                self.state.tls_read_buffer.reset();
-                self.state.tr_last_offset = 0;
-                self.state.crypto_offset = 0;
+                state.conn.make_sample_cipher(KeyType::Handshake)?;
+                state.current = PacketType::Handshake;
+                state.tls_read_buffer.reset();
+                state.tr_last_offset = 0;
+                state.crypto_offset = 0;
+                while let Some(packet) = state.lost_packets.pop() {
+                    state.idle_buffer.push((state.buffer_size + 1, packet.buffer));
+                    state.buffer_size += 1;
+                }
+                let keys=state.sent_packets.keys().cloned().collect::<Vec<_>>();
+                for key in keys {
+                    if let Some(packet)=state.sent_packets.remove(&key){
+                        state.idle_buffer.push((state.buffer_size + 1, packet.buffer));
+                        state.buffer_size += 1;
+                    }
+
+                }
                 return Ok(());
             }
         }
@@ -148,13 +162,13 @@ impl<'a> QUICConnect<'a, std::net::UdpSocket> {
                 if state.hello_retrying { state.tls_write_buffer.used_empty(5); }
                 let flag = QUICFlag::new(state.current);
                 let crypto = self.build_crypto()?;
-                self.state.send(crypto, flag)?;
+                self.state.send(crypto, flag, false)?;
             }
 
             if self.state.handshake_finish { break; }
             let off = self.state.read_next_packet().wait()?;
             if self.state.conn.recv_nums().need_ack() && let Some(ack) = self.state.build_ack(true) {
-                self.state.send(ack, QUICFlag::new(PacketType::Handshake))?;
+                self.state.send(ack, QUICFlag::new(PacketType::Handshake), true)?;
             };
             match self.state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
                 Err(HlsError::QUIC(QUICError::InitialRetry)) => self.initial_retry()?,
@@ -180,7 +194,7 @@ impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
         loop {
             while !connector.state.udp_write_buffer.is_empty() {
                 if connector.state.poll_flush(cx)?.is_pending() {
-                    connector.state.timeout.connect_timeout(cx)?;
+                    connector.state.detect_time.timeout.connect_timeout(cx)?;
                     return Poll::Pending;
                 }
             }
@@ -190,25 +204,25 @@ impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
                 if state.hello_retrying { state.tls_write_buffer.used_empty(5); }
                 let flag = QUICFlag::new(state.current);
                 let buffer = connector.build_crypto()?;
-                connector.state.make_message(buffer, flag)?;
+                connector.state.make_message(buffer, flag, false)?;
                 if connector.state.poll_flush(cx)?.is_pending() {
-                    connector.state.timeout.connect_timeout(cx)?;
+                    connector.state.detect_time.timeout.connect_timeout(cx)?;
                     return Poll::Pending;
                 }
             }
             if connector.state.handshake_finish { break; }
-            connector.state.timeout.reset_read();
+            connector.state.detect_time.timeout.reset_read();
             let mut reader = connector.state.read_next_packet();
             let off = match Pin::new(&mut reader).poll(cx)? {
                 Poll::Pending => {
-                    connector.state.timeout.connect_timeout(cx)?;
+                    connector.state.detect_time.timeout.connect_timeout(cx)?;
                     return Poll::Pending;
                 }
                 Poll::Ready(off) => off,
             };
             let pending = if connector.state.conn.recv_nums().need_ack() &&
                 let Some(ack) = connector.state.build_ack(true) {
-                connector.state.make_message(ack, QUICFlag::new(PacketType::Handshake))?;
+                connector.state.make_message(ack, QUICFlag::new(PacketType::Handshake), true)?;
                 connector.state.poll_flush(cx)?.is_pending()
             } else { false };
             match connector.state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
@@ -218,7 +232,7 @@ impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
             }
             connector.handle_message()?;
             if pending {
-                connector.state.timeout.connect_timeout(cx)?;
+                connector.state.detect_time.timeout.connect_timeout(cx)?;
                 return Poll::Pending;
             }
         }

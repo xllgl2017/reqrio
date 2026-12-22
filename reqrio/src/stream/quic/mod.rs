@@ -2,12 +2,12 @@ mod connect;
 mod write;
 mod read;
 
+use std::cmp::{max, min};
 use crate::error::HlsResult;
 use crate::stream::http3;
 pub use connect::QUICConnect;
-use connect::QUICConnState;
 use crate::Timeout;
-pub(crate) use write::QUICPacketWrite;
+use connect::QUICConnState;
 use read::QUICPacketRead;
 use reqtls::quic::*;
 use reqtls::*;
@@ -16,11 +16,19 @@ use std::net::SocketAddr;
 use std::ops::Range;
 #[cfg(feature = "async")]
 use std::task::{Context, Poll};
+use std::time::{Duration, Instant};
+pub(crate) use write::QUICPacketWrite;
 
 #[derive(Debug, PartialEq, Eq, Hash, Copy, Clone)]
 pub(crate) enum QId {
     HId,
     AId(u64),
+}
+
+pub struct SentPacket {
+    sent_at: Instant,
+    buffer: Buffer,
+    flag: QUICFlag,
 }
 
 #[cfg_attr(debug_assertions, derive(Debug))]
@@ -29,6 +37,34 @@ pub(crate) struct Queue {
     pub(crate) fin: bool,
     pub(crate) offset: usize,
     pub(crate) pos: Range<usize>,
+}
+
+pub(crate) struct DetectTime {
+    pub(crate) timeout: Timeout,
+    pub(crate) lastest_rtt: Duration,
+    pub(crate) smoothed_rtt: Duration,
+    pub(crate) loss_delay: Duration,
+    pub(crate) max_ack_delay: Duration,
+    pub(crate) ack_delay: Duration,
+    pub(crate) min_rtt: Duration,
+}
+
+impl DetectTime {
+    fn update_rtt(&mut self, ack_delay: u64, sent_at: &Instant) {
+        self.lastest_rtt = sent_at.elapsed();
+        self.min_rtt = min(self.lastest_rtt, self.min_rtt);
+        // let ack_delay_exponent = 8; //delay*(2^ack_delay_exponent)
+        let ack_delay = Duration::from_micros(ack_delay * 8);
+        self.ack_delay = min(ack_delay, self.max_ack_delay);
+
+        let adjust_rtt = match self.lastest_rtt >= self.min_rtt + self.ack_delay {
+            true => self.lastest_rtt - self.ack_delay,
+            false => self.lastest_rtt
+        };
+
+        self.smoothed_rtt = 7 * self.smoothed_rtt / 8 + 1 * adjust_rtt / 8;
+        self.loss_delay = 9 * max(self.lastest_rtt, self.smoothed_rtt) / 8
+    }
 }
 
 pub struct QUICStream<S> {
@@ -40,7 +76,7 @@ pub struct QUICStream<S> {
 
     tls_write_buffer: Writer,
     conn: QUICConnection,
-    wait_ack: HashMap<u64, Buffer>,
+    sent_packets: HashMap<u64, SentPacket>,
 
     addr: SocketAddr,
 
@@ -56,8 +92,9 @@ pub struct QUICStream<S> {
     buffer_size: u64,
     task_buffer: HashMap<u64, (Writer, usize)>,
     buffer_queues: HashMap<QId, Vec<Queue>>,
-    #[allow(unused)]
-    timeout: Timeout,
+
+    lost_packets: Vec<SentPacket>,
+    detect_time: DetectTime,
 }
 
 
@@ -74,19 +111,28 @@ impl<S> QUICStream<S> {
                 udp_write_buffer: Writer::with_capacity(1500),
                 tls_write_buffer: Writer::with_capacity(16438),
                 conn: QUICConnection::new(session, key_log, config.verify),
-                wait_ack: HashMap::with_capacity(10),
+                sent_packets: HashMap::with_capacity(10),
                 addr: remote_addr,
                 handshake_finish: false,
                 encrypted_channel: false,
                 hello_retrying: false,
                 crypto_offset: 0,
-                packet_offsets: vec![],
+                packet_offsets: Vec::with_capacity(10),
                 current: PacketType::Initial,
-                idle_buffer: vec![],
+                idle_buffer: Vec::with_capacity(10),
                 buffer_size: 0,
                 task_buffer: Default::default(),
                 buffer_queues: Default::default(),
-                timeout,
+                lost_packets: Vec::with_capacity(10),
+                detect_time: DetectTime {
+                    timeout,
+                    smoothed_rtt: Duration::from_micros(509877),
+                    lastest_rtt: Duration::from_micros(509877),
+                    loss_delay: Duration::from_micros(509877),
+                    max_ack_delay: Duration::from_millis(25),
+                    ack_delay: Duration::from_millis(25),
+                    min_rtt: Duration::from_millis(209877),
+                },
             })),
             config: Config::Client(config),
             sent_hello: false,
@@ -122,14 +168,17 @@ impl<S> QUICStream<S> {
 
     pub fn read_next_packet(&mut self) -> QUICPacketRead<'_, S> {
         QUICPacketRead {
-            stream: self
+            #[cfg(feature = "async")]
+            read_timeout: Box::pin(tokio::time::sleep(self.detect_time.loss_delay)),
+            stream: self,
+            read_at: Instant::now(),
+
         }
     }
 
     fn free_buffer(task_buffer: &mut HashMap<u64, (Writer, usize)>, idle_buffer: &mut Vec<(u64, Writer)>, bid: u64) -> Result<(), QUICError> {
         if task_buffer[&bid].1 <= 1 {
-            if let Some((mut buffer, _)) = task_buffer.remove(&bid) {
-                buffer.reset();
+            if let Some((buffer, _)) = task_buffer.remove(&bid) {
                 idle_buffer.push((bid, buffer))
             }
         } else if let Some((_, buf_ref)) = task_buffer.get_mut(&bid) {
@@ -161,37 +210,65 @@ impl<S> QUICStream<S> {
             let flag = QUICFlag::from_raw(reader.inner()[reader.position()]);
             self.packet_offsets.insert(0, (flag.packet_type(), off));
         }
-        self.handle_frames(self.buffer_size.wrapping_add(1), idle_buffer)
+        let bid = self.buffer_size + 1;
+        self.buffer_size += 1;
+        self.handle_frames(bid, idle_buffer)
+    }
+
+    fn check_packet_lost(&mut self, lastest_ack: u64) {
+        let lost_nums = self.sent_packets.iter().flat_map(|(pn, packet)| {
+            if *pn < lastest_ack && packet.sent_at.elapsed() > self.detect_time.loss_delay {
+                Some(*pn)
+            } else { None }
+        }).collect::<Vec<_>>();
+        for lost_num in lost_nums {
+            if let Some(packet) = self.sent_packets.remove(&lost_num) {
+                self.lost_packets.push(packet);
+            }
+        }
+    }
+
+    fn handle_ack(&mut self, largest_acknowledged: u64, first_ack_range: u64, ack_range: Vec<AckRange>, ack_delay: u64) -> Result<(), QUICError> {
+        #[cfg(all(debug_assertions, feature = "log"))]
+        trace!("[QUIC ACK] largest={}; first={}; range={:?}",largest_acknowledged, first_ack_range, ack_range);
+        let mut check_range = |range: Range<u64>| {
+            for pn in range {
+                self.conn.recv_nums_mut().remove(pn);
+                if let Some(packet) = self.sent_packets.remove(&pn) {
+                    if largest_acknowledged == pn {
+                        self.detect_time.update_rtt(ack_delay, &packet.sent_at)
+                    }
+                    self.idle_buffer.push((self.buffer_size.wrapping_add(1), packet.buffer))
+                };
+            }
+        };
+        let mut start = largest_acknowledged - first_ack_range;
+        check_range(start..largest_acknowledged + 1);
+        for range in ack_range {
+            let end = start - range.gap - 2;
+            start = end - range.range;
+            check_range(start..end + 1);
+        }
+        self.check_packet_lost(largest_acknowledged);
+        Ok(())
     }
 
     fn handle_frames(&mut self, bid: u64, buffer: Writer) -> Result<(), QUICError> {
         let mut reader = Reader::from_slice(buffer.filled());
         let mut buf_ref = 0;
         while reader.unread_len() > 0 {
-            let frame = QUICFrame::from_reader(&mut reader)?;
+            let frame = QUICFrame::from_reader(&mut reader).unwrap();
+            // println!("{:?}", frame);
             match frame {
-                QUICFrame::Ack { largest_acknowledged, first_ack_range, ack_range, .. } => {
-                    #[cfg(all(debug_assertions, feature = "log"))]
-                    trace!("[QUIC ACK] largest={}; first={}; range={:?}",largest_acknowledged, first_ack_range, ack_range);
-                    let mut start = largest_acknowledged - first_ack_range;
-                    for large in start..largest_acknowledged + 1 {
-                        self.conn.recv_nums_mut().remove(large);
-                        if let Some(buffer) = self.wait_ack.remove(&large) {
-                            self.idle_buffer.push((self.buffer_size.wrapping_add(1), buffer))
-                        };
-                    }
-                    for range in ack_range {
-                        let range_end = start - range.gap - 2;
-                        start = range_end - range.range;
-                        for ack in start..range_end + 1 {
-                            self.conn.recv_nums_mut().remove(ack);
-                            if let Some(buffer) = self.wait_ack.remove(&ack) {
-                                self.idle_buffer.push((self.buffer_size.wrapping_add(1), buffer))
-                            }
-                        }
-                    }
-                }
+                QUICFrame::Ack {
+                    largest_acknowledged,
+                    first_ack_range,
+                    ack_range,
+                    ack_delay, ..
+                } => self.handle_ack(largest_acknowledged, first_ack_range, ack_range, ack_delay)?,
                 QUICFrame::ConnectionCloseTrp { reason, err_code, .. } =>
+                    return Err(QUICError::TransportError { reason: reason.to_string(), err_code }),
+                QUICFrame::ConnectionCloseApp { reason, err_code, .. } =>
                     return Err(QUICError::TransportError { reason: reason.to_string(), err_code }),
                 QUICFrame::Crypto { offset, buf_pos, .. } => {
                     #[cfg(feature = "log")]
@@ -217,9 +294,23 @@ impl<S> QUICStream<S> {
                     });
                     buf_ref += 1;
                 }
+                QUICFrame::HandshakeDone => {
+                    let lost_nums = self.sent_packets.iter().flat_map(|(pn, packet)| {
+                        if packet.flag.packet_type() == PacketType::Handshake {
+                            Some(*pn)
+                        } else { None }
+                    }).collect::<Vec<_>>();
+                    for lost_num in lost_nums {
+                        if let Some(packet) = self.sent_packets.remove(&lost_num) {
+                            self.idle_buffer.push((self.buffer_size + 1, packet.buffer));
+                            self.buffer_size += 1;
+                        }
+                    }
+                    self.lost_packets.retain(|x| x.flag.packet_type() != PacketType::Handshake &&
+                        x.flag.packet_type() != PacketType::Initial);
+                }
                 QUICFrame::Ping |
                 QUICFrame::Padding(_) |
-                QUICFrame::HandshakeDone |
                 QUICFrame::NewConnectionId { .. } |
                 QUICFrame::MaxStreamsBidi(_) |
                 QUICFrame::MaxStreamData { .. } |
@@ -279,24 +370,31 @@ impl<S> QUICStream<S> {
         buffer
     }
 
-    pub fn write_packet(&mut self, buffer: Buffer, flag: QUICFlag) -> QUICPacketWrite<'_, S> {
+    pub fn write_packet(&mut self, buffer: Buffer, flag: QUICFlag, ack: bool) -> QUICPacketWrite<'_, S> {
         QUICPacketWrite {
             buffer: Some(buffer),
             flag,
             stream: self,
+            ack,
         }
     }
 
-    pub fn make_message(&mut self, buffer: Buffer, flag: QUICFlag) -> Result<(), RlsError> {
+    pub fn make_message(&mut self, buffer: Buffer, flag: QUICFlag, ack: bool) -> Result<(), RlsError> {
         self.conn.make_message(buffer.filled(), &mut self.udp_write_buffer, flag)?;
-        self.wait_ack.insert(self.conn.seq - 1, buffer);
+        if !ack {
+            self.sent_packets.insert(self.conn.seq - 1, SentPacket {
+                sent_at: Instant::now(),
+                flag,
+                buffer,
+            });
+        }
         Ok(())
     }
 }
 
 #[cfg(all(feature = "async", feature = "quic"))]
 impl QUICStream<tokio::net::UdpSocket> {
-    pub fn poll_flush(&mut self, cx: &mut Context) -> Poll<HlsResult<()>> {
+    pub fn poll_flush(&mut self, cx: &mut Context) -> Poll<Result<(), QUICError>> {
         match self.socket.poll_send_to(cx, self.udp_write_buffer.filled(), self.addr)? {
             Poll::Ready(ready) => {
                 debug_assert_eq!(ready, self.udp_write_buffer.filled().len());
@@ -309,8 +407,8 @@ impl QUICStream<tokio::net::UdpSocket> {
 }
 
 impl QUICStream<std::net::UdpSocket> {
-    pub fn send(&mut self, buf: Buffer, flag: QUICFlag) -> HlsResult<()> {
-        self.make_message(buf, flag)?;
+    pub fn send(&mut self, buf: Buffer, flag: QUICFlag, ack: bool) -> Result<(), QUICError> {
+        self.make_message(buf, flag, ack)?;
         let len = self.socket.send_to(self.udp_write_buffer.filled(), self.addr)?;
         debug_assert_eq!(len, self.udp_write_buffer.filled().len());
         Ok(())

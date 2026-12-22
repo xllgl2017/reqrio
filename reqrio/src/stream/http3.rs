@@ -161,7 +161,7 @@ impl HTTP3Stream<std::net::UdpSocket> {
     pub fn recv(&mut self, responses: &mut HashMap<u64, StreamMessage>) -> HlsResult<Vec<u64>> {
         let mut res = vec![];
         let off = self.stream.read_next_packet().wait()?;
-        self.stream.handle_queues(off, &mut self.stream_ids, HTTP3Stream::<std::net::UdpSocket>::handle_stream)?;
+        self.stream.handle_queues(off, &mut self.stream_ids, HTTP3Stream::<std::net::UdpSocket>::handle_stream).unwrap();
         HTTP3Stream::<std::net::UdpSocket>::handle_frame(RecvParam1 {
             stream_ids: &mut self.stream_ids,
             decoder: &mut self.decoder,
@@ -171,7 +171,7 @@ impl HTTP3Stream<std::net::UdpSocket> {
             responses,
         })?;
         if let Some(ack) = self.stream.build_ack(!res.is_empty()) {
-            self.stream.send(ack, QUICFlag::new(PacketType::ShortHeader))?;
+            self.stream.send(ack, QUICFlag::new(PacketType::ShortHeader), true)?;
         }
         Ok(res)
     }
@@ -181,11 +181,11 @@ impl HTTP3Stream<std::net::UdpSocket> {
         let mut index = 0;
         while index + 1 < param.header.len() {
             let buffer = self.encode_hdr(body_reader.len(), &param, &mut index)?;
-            self.stream.write_packet(buffer, QUICFlag::new(PacketType::ShortHeader)).wait()?;
+            self.stream.write_packet(buffer, QUICFlag::new(PacketType::ShortHeader), false).wait()?;
         }
         while body_reader.len() != 0 && !body_reader.wrote() {
             let buffer = self.encode_body(&mut body_reader)?;
-            self.stream.write_packet(buffer, QUICFlag::new(PacketType::ShortHeader)).wait()?;
+            self.stream.write_packet(buffer, QUICFlag::new(PacketType::ShortHeader), false).wait()?;
         }
         let sid = self.sid;
         self.sid += 4;
@@ -215,7 +215,7 @@ impl HTTP3Stream<std::net::UdpSocket> {
         param.buffer.write_slice(task_buffer.slice(queue.pos))?;
         let mut reader = Reader::from_slice(param.buffer.filled());
         if sid & 0b10 == 0b10 && queue.offset == 0 {
-            param.typ = H3Stream::from(quic::read_variant(&mut reader)? as usize);
+            param.typ = H3Stream::from(quic::read_variant(&mut reader).unwrap_or(0xff));
             param.buffer.used_empty(reader.position());
         }
         Ok(Some(queue.bid))
@@ -240,13 +240,18 @@ impl HTTP3Stream<std::net::UdpSocket> {
                     Err(HlsError::Rls(RlsError::Buffer(BufferError::IndexOutBound { .. }))) => break,
                     Err(e) => return Err(e)
                 };
+                println!("{:?}", frame);
                 match (frame.frame_type(), frame.payload()) {
                     (H3FrameType::Header, H3Payload::Bytes(buf)) => {
+                        println!("hdr={:?}", recv.responses.get(sid).is_some());
                         let Some(response) = recv.responses.get_mut(sid) else { continue };
                         response.alpn = ALPN::HTTP30;
                         let read_size = match recv.decoder.decode_into(buf.as_ref(), response, QPackType::Stream, *sid) {
                             Ok(size) => size,
-                            Err(HlsError::HPack(PackError::BlockedStream(_))) => break,
+                            Err(HlsError::HPack(PackError::BlockedStream(_))) => {
+                                println!("block stream");
+                                break;
+                            }
                             Err(e) => return Err(e)
                         };
                         assert_eq!(read_size, buf.len());
@@ -301,10 +306,8 @@ impl HTTP3Stream<tokio::net::UdpSocket> {
             responses,
         })?;
         if let Some(ack) = self.stream.build_ack(!res.is_empty()) {
-            self.stream.write_packet(ack, QUICFlag::new(PacketType::ShortHeader)).await?;
-            // self.stream.poll_send()
+            self.stream.write_packet(ack, QUICFlag::new(PacketType::ShortHeader), true).await?;
         }
-        // self.stream.send_ack(QUICFlag::new(PacketType::ShortHeader), !res.is_empty()).await?;
         Ok(res)
     }
 
@@ -313,11 +316,11 @@ impl HTTP3Stream<tokio::net::UdpSocket> {
         let mut index = 0;
         while index + 1 < param.header.len() {
             let buffer = self.encode_hdr(body_reader.len(), &param, &mut index)?;
-            self.stream.write_packet(buffer, QUICFlag::new(PacketType::ShortHeader)).await?;
+            self.stream.write_packet(buffer, QUICFlag::new(PacketType::ShortHeader), false).await?;
         }
         while body_reader.len() != 0 && !body_reader.wrote() {
             let buffer = self.encode_body(&mut body_reader)?;
-            self.stream.write_packet(buffer, QUICFlag::new(PacketType::ShortHeader)).await?;
+            self.stream.write_packet(buffer, QUICFlag::new(PacketType::ShortHeader), false).await?;
         }
         let sid = self.sid;
         self.sid += 4;

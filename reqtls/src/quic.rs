@@ -96,6 +96,7 @@ pub struct QUICRange {
     sent_largest: u64,
     last_sent: Instant,
     max_ack_delay: Duration,
+    updated: bool,
 }
 
 impl Default for QUICRange {
@@ -106,7 +107,8 @@ impl Default for QUICRange {
             largest: 0,
             sent_largest: 0,
             last_sent: Instant::now(),
-            max_ack_delay: Duration::from_millis(25),
+            max_ack_delay: Duration::from_micros(209877),
+            updated: false,
         }
     }
 }
@@ -124,6 +126,7 @@ impl QUICRange {
             }
             false => self.ranges[index] = num,
         }
+        self.updated = true;
     }
 
     pub fn ranges(&mut self, num: u64) -> Vec<Range<u64>> {
@@ -145,6 +148,7 @@ impl QUICRange {
         }
         res.push(current);
         self.last_sent = Instant::now();
+        self.updated = false;
         res
     }
 
@@ -158,15 +162,16 @@ impl QUICRange {
         self.mapping = range.value as usize + 1;
         self.ranges.clear();
         self.last_sent = Instant::now();
+        self.updated = false;
     }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+
     pub fn remove(&mut self, num: u64) {
         self.ranges.retain(|x| !x.ack_nums.contains(&num));
     }
 
     pub fn need_ack(&self) -> bool {
         // Defaults to 25 ms; currently fixed here until negotiation is added later.
-        self.last_sent.elapsed() >= self.max_ack_delay
+        self.last_sent.elapsed() >= self.max_ack_delay && self.updated
     }
 }
 
