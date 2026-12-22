@@ -117,8 +117,8 @@ impl<S> HTTP3Stream<S> {
                 _ => {
                     if key.value().is_empty() && key.is_reserved() { continue; }
                     match key.value() {
-                        HeaderValue::String(v) => self.encoder.encode_one(QPackType::Stream, key.name(), v, self.sid, &mut writer)?,
-                        _ => self.encoder.encode_one(QPackType::Stream, key.name(), key.value().to_string(), self.sid, &mut writer)?
+                        HeaderValue::String(v) => self.encoder.encode_one(QPackType::Stream, key.name().to_lowercase(), v, self.sid, &mut writer)?,
+                        _ => self.encoder.encode_one(QPackType::Stream, key.name().to_lowercase(), key.value().to_string(), self.sid, &mut writer)?
                     }
                 }
             };
