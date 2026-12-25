@@ -110,11 +110,11 @@ async fn test_concurrency() {
 async fn test_large_body() {
     let mut req = AcReq::new().with_alpn(ALPN::HTTP11);
     let resp = req.get("https://httpbin.reqrio.com/bytes/65536", None).await.unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK);
+    assert_eq!(resp.status, HttpStatus::OK);
     assert_eq!(resp.as_bytes().len(), 65536);
     let mut req = AcReq::new().with_alpn(ALPN::HTTP20);
     let resp = req.get("https://httpbin.reqrio.com/bytes/65536", None).await.unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK);
+    assert_eq!(resp.status, HttpStatus::OK);
     assert_eq!(resp.as_bytes().len(), 65536);
 }
 

@@ -169,9 +169,9 @@ impl ScReq {
         let mut redirect_times = 0;
         while redirect_times < self.redirect_times {
             let resp = self.recv(sid)?;
-            let code = resp.status().code();
+            let code = resp.status.code();
             if self.auto_redirect && (300..400).contains(&code) {
-                let location = resp.header().location().ok_or("missing location")?;
+                let location = resp.header.location().ok_or("missing location")?;
                 let location = match location.starts_with("http") {
                     true => Cow::Borrowed(location),
                     false => Cow::Owned(format!("{}://{}{}", self.url.scheme(), self.url.addr(), location))

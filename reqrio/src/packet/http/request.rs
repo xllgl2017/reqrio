@@ -1,23 +1,31 @@
 use crate::error::HlsResult;
 use crate::{Header, Method, json};
 use reqrio_json::JsonValue;
-use reqtls::{ALPN, Buffer, Uri};
+use reqtls::{ALPN, Buffer, Uri, Writer};
 use std::fmt::{Display, Formatter};
 use std::str::Utf8Error;
 
 pub struct Request {
-    pub(crate) method: Method,
-    pub(crate) uri: Uri,
-    pub(crate) alpn: ALPN,
-    pub(crate) header: Header,
-    pub(crate) body: Buffer,
+    pub method: Method,
+    pub uri: Uri,
+    pub alpn: ALPN,
+    pub header: Header,
+    pub body: Buffer,
+}
+
+impl Default for Request {
+    fn default() -> Self {
+        Request {
+            method: Method::GET,
+            alpn: Default::default(),
+            uri: Uri::default(),
+            header: Header::default(),
+            body: Writer::with_capacity(4096),
+        }
+    }
 }
 
 impl Request {
-    pub fn header(&self) -> &Header { &self.header }
-
-    pub fn header_mut(&mut self) -> &mut Header { &mut self.header }
-
     pub fn json(self) -> HlsResult<JsonValue> { Ok(json::from_bytes(self.body.filled())?) }
 
     pub fn as_text(&self) -> Result<&str, Utf8Error> { std::str::from_utf8(self.body.filled()) }
@@ -27,12 +35,6 @@ impl Request {
     pub fn as_bytes(&self) -> &[u8] { self.body.filled() }
 
     pub fn bytes(self) -> Vec<u8> { self.body.filled().to_vec() }
-
-    pub fn method(&self) -> Method { self.method }
-
-    pub fn uri(&self) -> &Uri { &self.uri }
-
-    pub fn alpn(&self) -> &ALPN { &self.alpn }
 }
 
 impl Display for Request {

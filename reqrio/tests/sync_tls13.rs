@@ -88,7 +88,7 @@ fn test_tls13_curve() {
 fn test_hello_retry() {
     let mut req = ScReq::new().with_timeout(Timeout::longer()).with_alpn(ALPN::HTTP20).with_auto_redirect(false);
     let res = req.get("https://bing.com/", None).unwrap();
-    assert_eq!(res.status(), HttpStatus::Move);
+    assert_eq!(res.status, HttpStatus::Move);
 }
 
 #[test]

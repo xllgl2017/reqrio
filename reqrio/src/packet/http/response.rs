@@ -8,11 +8,11 @@ use std::str::Utf8Error;
 /// HTTP response returned by the request engine.
 #[repr(C)]
 pub struct Response {
-    pub(crate) sid: u64,
-    pub(crate) status: HttpStatus,
-    pub(crate) alpn: ALPN,
-    pub(crate) body: Writer,
-    pub(crate) header: Header,
+    pub sid: u64,
+    pub status: HttpStatus,
+    pub alpn: ALPN,
+    pub body: Writer,
+    pub header: Header,
 }
 
 impl Default for Response {
@@ -28,13 +28,6 @@ impl Default for Response {
 }
 
 impl Response {
-    /// Return response headers.
-    pub fn header(&self) -> &Header {
-        &self.header
-    }
-
-    /// Return response headers as mutable.
-    pub fn header_mut(&mut self) -> &mut Header { &mut self.header }
 
     /// Parse the response body as JSON.
     pub fn json(self) -> HlsResult<JsonValue> { Ok(json::from_bytes(self.body.filled())?) }
@@ -50,14 +43,6 @@ impl Response {
 
     /// Consume the response and return the raw body bytes.
     pub fn bytes(self) -> Vec<u8> { self.body.filled().to_vec() }
-
-    /// Return the HTTP status.
-    pub const fn status(&self) -> HttpStatus { self.status }
-
-    /// Return the negotiated ALPN value.
-    pub const fn alpn(&self) -> &ALPN { &self.alpn }
-
-    pub const fn sid(&self) -> u64 { self.sid }
 }
 
 impl Display for Response {

@@ -11,7 +11,7 @@ fn test_quic() {
     Fingerprint::check_subscription(TOKEN.as_str());
     let mut req = ScReq::new().with_alpn(ALPN::HTTP30);
     let resp = req.get("https://www.bing.com", None).unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK)
+    assert_eq!(resp.status, HttpStatus::OK)
 }
 
 #[cfg(feature = "async")]
@@ -20,5 +20,5 @@ async fn test_quic_async() {
     Fingerprint::check_subscription(TOKEN.as_str());
     let mut req = AcReq::new().with_alpn(ALPN::HTTP30);
     let resp = req.get("https://www.bing.com", None).await.unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK)
+    assert_eq!(resp.status, HttpStatus::OK)
 }

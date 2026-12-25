@@ -199,10 +199,10 @@ fn local_get_text_and_connection_reuse() {
     let mut s = client();
     for _ in 0..3 {
         let resp = s.get(SERVER.url("/text"), None).unwrap();
-        assert_eq!(resp.status(), HttpStatus::OK);
+        assert_eq!(resp.status, HttpStatus::OK);
         assert_eq!(resp.as_text().unwrap(), "hello world");
-        assert_eq!(resp.header().content_type().unwrap().spec(), "text/plain");
-        assert_eq!(resp.header().get_str("X-Server"), Some("reqrio-test"));
+        assert_eq!(resp.header.content_type().unwrap().spec(), "text/plain");
+        assert_eq!(resp.header.get_str("X-Server"), Some("reqrio-test"));
     }
 }
 
@@ -214,7 +214,7 @@ fn local_query_params() {
         .params(json::object! {"q" => "a b", "page" => 2})
         .unwrap();
     let resp = s.get(url, None).unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK);
+    assert_eq!(resp.status, HttpStatus::OK);
     let body = resp.as_text().unwrap();
     assert!(body.contains("path=/echo?q=a%20b&page=2") || body.contains("path=/echo?q=a+b&page=2"), "body={}", body);
 }
@@ -235,7 +235,7 @@ fn local_post_json_body() {
     let resp = s
         .post(SERVER.url("/echo"), body.ty(Application::Json))
         .unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK);
+    assert_eq!(resp.status, HttpStatus::OK);
     let body = resp.as_text().unwrap();
     assert!(body.contains("body={\"a\":1,\"b\":\"two\"}"), "body={}", body);
     assert!(body.contains("content-type=application/json"), "body={}", body);
@@ -279,12 +279,12 @@ fn local_http_methods() {
     ];
     for (method, result) in cases {
         let resp = result.unwrap();
-        assert_eq!(resp.status(), HttpStatus::OK);
+        assert_eq!(resp.status, HttpStatus::OK);
         assert!(resp.as_text().unwrap().contains(&format!("method={}", method)));
     }
 
     let head = s.head(SERVER.url("/head"), None).unwrap();
-    assert_eq!(head.status(), HttpStatus::OK);
+    assert_eq!(head.status, HttpStatus::OK);
     assert!(head.as_bytes().is_empty(), "HEAD must not have a body");
 }
 
@@ -311,12 +311,12 @@ fn local_head_with_content_length_hangs() {
 fn local_redirect_control() {
     let mut s = client().with_auto_redirect(false);
     let resp = s.get(SERVER.url("/redirect"), None).unwrap();
-    assert_eq!(resp.status(), HttpStatus::Found);
-    assert_eq!(resp.header().location(), Some("/text"));
+    assert_eq!(resp.status, HttpStatus::Found);
+    assert_eq!(resp.header.location(), Some("/text"));
 
     let mut s = client().with_auto_redirect(true);
     let resp = s.get(SERVER.url("/redirect"), None).unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK);
+    assert_eq!(resp.status, HttpStatus::OK);
     assert_eq!(resp.as_text().unwrap(), "hello world");
 }
 
@@ -324,8 +324,8 @@ fn local_redirect_control() {
 fn local_cookie_jar() {
     let mut s = client();
     let resp = s.get(SERVER.url("/set-cookie"), None).unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK);
-    let cookies = resp.header().cookies().expect("Set-Cookie should parse");
+    assert_eq!(resp.status, HttpStatus::OK);
+    let cookies = resp.header.cookies().expect("Set-Cookie should parse");
     assert!(cookies.iter().any(|c| c.name() == "k" && c.value() == "v"));
 
     let resp = s.get(SERVER.url("/echo"), None).unwrap();
@@ -352,7 +352,7 @@ fn local_stream_chunked() {
 fn local_large_response_body() {
     let mut s = client();
     let resp = s.get(SERVER.url("/bytes/1048576"), None).unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK);
+    assert_eq!(resp.status, HttpStatus::OK);
     assert_eq!(resp.as_bytes().len(), 1048576);
 }
 
@@ -360,7 +360,7 @@ fn local_large_response_body() {
 fn local_status_code_and_send_check() {
     let mut s = client();
     let resp = s.get(SERVER.url("/status/404"), None).unwrap();
-    assert_eq!(resp.status().code(), 404);
+    assert_eq!(resp.status.code(), 404);
     assert_eq!(resp.as_text().unwrap(), "not found");
 
     let err = s
@@ -374,11 +374,11 @@ fn local_status_code_and_send_check() {
 fn local_response_readers() {
     let mut s = client();
     let resp = s.get(SERVER.url("/echo"), None).unwrap();
-    assert_eq!(resp.status().code(), 200);
+    assert_eq!(resp.status.code(), 200);
     // 文档承诺 get_str 对所有响应头可用；content-type 在实现里被存成 ContextType
-    assert!(resp.header().content_type().is_some());
-    assert!(resp.header().content_length().is_some());
-    assert!(resp.header().get_str("X-Server").is_none());
+    assert!(resp.header.content_type().is_some());
+    assert!(resp.header.content_length().is_some());
+    assert!(resp.header.get_str("X-Server").is_none());
 
     let resp = s.get(SERVER.url("/echo"), None).unwrap();
     assert!(resp.as_bytes().starts_with(b"method="));

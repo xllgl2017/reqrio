@@ -108,17 +108,17 @@ fn test_concurrency() {
 #[test]
 fn http_one_shot_api() {
     let res = reqrio::get("https://httpbin.reqrio.com/get", None).unwrap();
-    assert_eq!(res.status(), HttpStatus::OK);
+    assert_eq!(res.status, HttpStatus::OK);
     let res = res.json().unwrap();
     assert_eq!(res["method"].to_string(), "GET");
 
     let res = reqrio::post("https://httpbin.reqrio.com/post", json::object! { "x": 1 }).unwrap();
-    assert_eq!(res.status(), HttpStatus::OK);
+    assert_eq!(res.status, HttpStatus::OK);
     let res = res.json().unwrap();
     assert_eq!(res["json"]["x"].to_string(), "1");
 
     let res = reqrio::put("https://httpbin.reqrio.com/put", "raw").unwrap();
-    assert_eq!(res.status(), HttpStatus::OK);
+    assert_eq!(res.status, HttpStatus::OK);
     let res = res.json().unwrap();
     assert_eq!(res["data"].to_string(), "raw");
 }
@@ -127,11 +127,11 @@ fn http_one_shot_api() {
 fn test_large_body() {
     let mut req = ScReq::new().with_alpn(ALPN::HTTP11);
     let resp = req.get("https://httpbin.reqrio.com/bytes/65536", None).unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK);
+    assert_eq!(resp.status, HttpStatus::OK);
     assert_eq!(resp.as_bytes().len(), 65536);
     let mut req = ScReq::new().with_alpn(ALPN::HTTP20);
     let resp = req.get("https://httpbin.reqrio.com/bytes/65536", None).unwrap();
-    assert_eq!(resp.status(), HttpStatus::OK);
+    assert_eq!(resp.status, HttpStatus::OK);
     assert_eq!(resp.as_bytes().len(), 65536);
 }
 

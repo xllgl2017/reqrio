@@ -25,10 +25,10 @@ pub async fn http_get_matrix(req: &mut AcReq, alpn: ALPN) {
 
     // 0. 首页：状态行 + ALPN + Content-Type + body
     let home = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(home.status(), HttpStatus::OK);
-    assert_eq!(home.status().code(), 200);
-    assert_eq!(home.alpn(), alpn);
-    assert_eq!(home.header().content_type(), Some(&ContentType::Text(Text::Html)));
+    assert_eq!(home.status, HttpStatus::OK);
+    assert_eq!(home.status.code(), 200);
+    assert_eq!(home.alpn, alpn);
+    assert_eq!(home.header.content_type(), Some(&ContentType::Text(Text::Html)));
     assert!(!home.as_bytes().is_empty());
     assert!(home.as_text().unwrap().to_lowercase().contains("httpbin"));
 
@@ -62,22 +62,22 @@ pub async fn http_get_matrix(req: &mut AcReq, alpn: ALPN) {
 
     // /html
     let html = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(html.header().content_type(), Some(&ContentType::Text(Text::Html)));
+    assert_eq!(html.header.content_type(), Some(&ContentType::Text(Text::Html)));
     assert!(html.as_text().unwrap().to_lowercase().contains("<html"));
 
     // /xml
     let xml = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(xml.header().content_type(), Some(&ContentType::Application(Application::Xml)));
+    assert_eq!(xml.header.content_type(), Some(&ContentType::Application(Application::Xml)));
     assert!(xml.as_text().unwrap().contains("<slideshow"));
 
     // /robots.txt
     let robots = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(robots.header().content_type(), Some(&ContentType::Text(Text::Plain)));
+    assert_eq!(robots.header.content_type(), Some(&ContentType::Text(Text::Plain)));
     assert!(!robots.as_bytes().is_empty());
 
     // /image/png：二进制响应
     let png = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(png.header().content_type(), Some(&ContentType::Image(ImageType::Png)));
+    assert_eq!(png.header.content_type(), Some(&ContentType::Image(ImageType::Png)));
     assert!(png.bytes().starts_with(&[0x89, b'P', b'N', b'G']), "不是 PNG 数据");
 
     // gzip
@@ -94,24 +94,24 @@ pub async fn http_get_matrix(req: &mut AcReq, alpn: ALPN) {
 
     // /stream/5：chunked 分块，5 行 JSON
     let stream = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(stream.status(), HttpStatus::OK);
+    assert_eq!(stream.status, HttpStatus::OK);
     let text = stream.text().unwrap();
     assert_eq!(text.lines().count(), 5);
     assert!(text.contains("\"id\""));
 
     // 15. /bytes/2048：原始字节长度精确匹配
     let bytes = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(bytes.status(), HttpStatus::OK);
+    assert_eq!(bytes.status, HttpStatus::OK);
     assert_eq!(bytes.bytes().len(), 2048);
 
     // 16. /etag/reqrio：响应头可读
     let etag = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(etag.status(), HttpStatus::OK);
-    assert_eq!(etag.header().get_str("etag").unwrap_or_default(), "reqrio");
+    assert_eq!(etag.status, HttpStatus::OK);
+    assert_eq!(etag.header.get_str("etag").unwrap_or_default(), "reqrio");
 
     let sid = req.send(Method::GET, "https://178.236.41.45/get".sni("httpbin.reqrio.com"), None).await.unwrap();
     let sni = req.recv(sid).await.unwrap();
-    assert_eq!(sni.status(), HttpStatus::OK)
+    assert_eq!(sni.status, HttpStatus::OK)
 }
 
 ///Request method testing
@@ -146,8 +146,8 @@ pub async fn http_method(req: &mut AcReq) {
 
     //HEAD
     let head = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(head.status(), HttpStatus::OK);
-    assert_ne!(head.header().content_length(), None);
+    assert_eq!(head.status, HttpStatus::OK);
+    assert_ne!(head.header.content_length(), None);
     assert_eq!(head.bytes().len(), 0);
 
     //DELETE
@@ -157,8 +157,8 @@ pub async fn http_method(req: &mut AcReq) {
 
     //OPTIONS
     let options = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(options.status(), HttpStatus::OK);
-    assert!(options.header().get_str("Access-Control-Allow-Methods").map(|x| x.contains("GET, POST, PUT, DELETE, PATCH, OPTIONS")).unwrap());
+    assert_eq!(options.status, HttpStatus::OK);
+    assert!(options.header.get_str("Access-Control-Allow-Methods").map(|x| x.contains("GET, POST, PUT, DELETE, PATCH, OPTIONS")).unwrap());
 
     //TRACE-405
     // let trace = req.recv(sids.next().unwrap()).unwrap();
@@ -201,7 +201,7 @@ pub async fn http_status(req: &mut AcReq) {
     }
     for (status, sid) in status.into_iter().zip(sids) {
         let res = req.recv(sid).await.unwrap();
-        assert_eq!(res.status(), status);
+        assert_eq!(res.status, status);
     }
 }
 
@@ -218,14 +218,14 @@ pub async fn http_auth(req: &mut AcReq) {
 
     // 未认证
     let auth = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(auth.status(), HttpStatus::Unauthorized);
+    assert_eq!(auth.status, HttpStatus::Unauthorized);
     // 已认证
     let auth = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(auth.status(), HttpStatus::OK);
+    assert_eq!(auth.status, HttpStatus::OK);
     assert!(auth.json().unwrap()["authenticated"].as_bool().unwrap());
     //未认证
     let auth = req.recv(sids.next().unwrap()).await.unwrap();
-    assert_eq!(auth.status(), HttpStatus::Unauthorized)
+    assert_eq!(auth.status, HttpStatus::Unauthorized)
 }
 
 ///Request parameter testing
@@ -298,30 +298,30 @@ pub async fn http_redirect(req: &mut AcReq) {
         req.send(Method::GET, "https://httpbin.reqrio.com/absolute-redirect/2", None).await.unwrap()
     ].into_iter();
     let r1 = req.recv(ids.next().unwrap()).await.unwrap();
-    assert_eq!(r1.status(), HttpStatus::Found);
-    assert_eq!(r1.header().location(), Some("/relative-redirect/1"));
+    assert_eq!(r1.status, HttpStatus::Found);
+    assert_eq!(r1.header.location(), Some("/relative-redirect/1"));
 
     let r2 = req.recv(ids.next().unwrap()).await.unwrap();
-    assert_eq!(r2.status(), HttpStatus::Found);
-    assert_eq!(r2.header().location(), Some("/get"));
+    assert_eq!(r2.status, HttpStatus::Found);
+    assert_eq!(r2.header.location(), Some("/get"));
 
     let r3 = req.recv(ids.next().unwrap()).await.unwrap();
-    assert_eq!(r3.status(), HttpStatus::TemporaryRedirect);
-    assert_eq!(r3.header().location(), Some("/get"));
+    assert_eq!(r3.status, HttpStatus::TemporaryRedirect);
+    assert_eq!(r3.header.location(), Some("/get"));
 
     let r4 = req.recv(ids.next().unwrap()).await.unwrap();
-    assert_eq!(r4.status(), HttpStatus::Found);
-    assert!(r4.header().location().map(|x| x.starts_with("https://")).unwrap());
+    assert_eq!(r4.status, HttpStatus::Found);
+    assert!(r4.header.location().map(|x| x.starts_with("https://")).unwrap());
 
     req.set_auto_redirect(true);
     let r5 = req.get("https://httpbin.reqrio.com/redirect/2", None).await.unwrap();
-    assert_eq!(r5.status(), HttpStatus::OK);
+    assert_eq!(r5.status, HttpStatus::OK);
 
     let r6 = req.get("https://httpbin.reqrio.com/relative-redirect/1", None).await.unwrap();
-    assert_eq!(r6.status(), HttpStatus::OK);
+    assert_eq!(r6.status, HttpStatus::OK);
 
     let r7 = req.get("https://httpbin.reqrio.com/redirect-to?url=/get&status_code=307", None).await.unwrap();
-    assert_eq!(r7.status(), HttpStatus::OK);
+    assert_eq!(r7.status, HttpStatus::OK);
 
     req.set_max_redirect_exceeds(1);
     let r8 = req.get("https://httpbin.reqrio.com/redirect/5", None).await;
@@ -333,15 +333,15 @@ pub async fn http_redirect(req: &mut AcReq) {
 pub async fn http_cookie(req: &mut AcReq) {
     req.set_auto_redirect(false);
     let r1 = req.get("https://httpbin.reqrio.com/cookies/set?k=v&k2=v2", None).await.unwrap();
-    assert_eq!(r1.status(), HttpStatus::Found);
-    assert_eq!(r1.header().location(), Some("/cookies"));
-    let cks = r1.header().cookies().unwrap();
+    assert_eq!(r1.status, HttpStatus::Found);
+    assert_eq!(r1.header.location(), Some("/cookies"));
+    let cks = r1.header.cookies().unwrap();
     assert!(cks.iter().any(|c| c.name() == "k" && c.value() == "v"));
     assert!(cks.iter().any(|c| c.name() == "k2" && c.value() == "v2"));
 
     req.header_mut().remove_cookie("k");
     let r2 = req.get("https://httpbin.reqrio.com/cookies/delete?k", None).await.unwrap();
-    assert_eq!(r2.status(), HttpStatus::Found);
+    assert_eq!(r2.status, HttpStatus::Found);
     let r3 = req.get("https://httpbin.reqrio.com/cookies", None).await.unwrap().json().unwrap();
     assert_eq!(r3["cookies"].dump(), json::object! {"k": "","k2": "v2"}.dump())
 }
@@ -433,7 +433,7 @@ pub async fn http_helper(req: &mut AcReq) {
 
     // send_check：2xx is ok
     let res = req.send_check(Method::GET, "https://httpbin.reqrio.com/get", None).await.unwrap();
-    assert_eq!(res.status(), HttpStatus::OK);
+    assert_eq!(res.status, HttpStatus::OK);
 
     // send_check_json：verify key/value and return JSON
     let j = req.send_check_json(
@@ -618,7 +618,7 @@ pub async fn http_concurrency(req: &mut AcReq) {
     while !sids.is_empty() {
         let pos = rand::random_range(0..sids.len());
         let res = req.recv(sids.remove(pos)).await.unwrap();
-        assert_eq!(res.status(), HttpStatus::OK);
+        assert_eq!(res.status, HttpStatus::OK);
     }
 }
 

@@ -137,9 +137,9 @@ impl AcReq {
         let mut redirect_times = 0;
         while redirect_times < self.redirect_times {
             let resp = self.recv(sid).await?;
-            let code = resp.status().code();
+            let code = resp.status.code();
             if self.auto_redirect && (300..400).contains(&code) {
-                let location = resp.header().location().ok_or("missing location")?;
+                let location = resp.header.location().ok_or("missing location")?;
                 let location = match location.starts_with("http") {
                     false => Cow::Owned(format!("{}://{}{}", self.url.scheme(), self.url.addr(), location)),
                     true => Cow::Borrowed(location),

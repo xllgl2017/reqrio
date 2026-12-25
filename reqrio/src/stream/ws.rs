@@ -41,6 +41,7 @@ impl WebSocket {
         let mut header = Header::new_req_h1();
         WebSocket::add_header(&mut header);
         let mut req = ScReq::new().with_alpn(ALPN::HTTP11).with_header(header);
+        req.set_timeout(Timeout::longer());
         WebSocket::new(req.get(url, None)?, req.into_stream()?)
     }
 
@@ -55,10 +56,10 @@ impl WebSocket {
 
 impl WebSocket {
     pub fn new_with_buffer(resp: Response, stream: Stream, buffer: Writer) -> HlsResult<WebSocket> {
-        if resp.status() != HttpStatus::SwitchingProtocols {
+        if resp.status != HttpStatus::SwitchingProtocols {
             return Err("Connect Failed".into());
         }
-        let compressed = resp.header().get_str("Sec-WebSocket-Extensions").map(|x| x.contains("permessage-deflate")).unwrap_or(false);
+        let compressed = resp.header.get_str("Sec-WebSocket-Extensions").map(|x| x.contains("permessage-deflate")).unwrap_or(false);
         let coder = if compressed {
             Some(TZCoder::new_decompress(CodeType::Deflate)?)
         } else { None };

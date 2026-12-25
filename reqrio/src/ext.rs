@@ -192,7 +192,7 @@ pub(crate) trait ReqPriExt: ReqExt {
     fn get_resp(&mut self, sid: u64) -> Option<Response> {
         let resps = self.responses();
         let resp = resps.remove(&sid).map(|x| x.final_response())?;
-        self.update_cookie(resp.header());
+        self.update_cookie(&resp.header);
         Some(resp)
     }
 
@@ -204,7 +204,7 @@ pub(crate) trait ReqPriExt: ReqExt {
     }
 
     fn check_status(&self, uri: &Url, response: &Response) -> HlsResult<()> {
-        let status = response.status();
+        let status = response.status;
         match status.code() {
             400..600 => Err(format!("网络请求错误-{}({})", status, uri).into()),
             _ => Ok(())
