@@ -375,9 +375,6 @@ impl Connection {
             _ => return Err(HandShakeError::UnsupportedVersion(self.version).into()),
         };
         self.transcript.init(self.suite)?;
-        // self.transcript.session.init(self.suite.hash())?;
-        // self.transcript.derived.init(KeyType::Handshake, self.suite);
-        // self.transcript.session.update(self.session_bytes.as_slice())?;
         self.transcript.derived.set_client_random(client_hello.random());
         self.sig_alg = SignatureAlgorithm::RSA_PSS_RSAE_SHA256;
         self.server = true;
@@ -512,6 +509,8 @@ impl Connection {
     }
 
     pub const fn server_name(&self) -> &ServerName { &self.server_name }
+
+    pub const fn session_bytes(&self) -> &[u8] { self.transcript.session_bytes.as_slice() }
 }
 
 

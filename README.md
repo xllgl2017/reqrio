@@ -128,12 +128,14 @@ TLS supports TLS 1.2 and TLS 1.3.
 | mTLS Mutual Authentication            | ✅     | ✅                | ✅                | ✅           | ✅          | ✅                | ✅          |
 | Custom CA / certificate verify switch | ✅     | ✅                | ✅                | ✅           | ✅          | ✅                | ✅          |
 | TLS Session Resumption                | ✅     | ⚠️(limited)       | ⚠️(limited)       | ⚠️(limited)  | ⚠️(limited) | ✅                | ⚠️(limited) |
-| TLS 1.3 PSK / 0-RTT                   | ✅     | ❌                | ❌                | ❌           | ❌          | ⚠️(need improved) | ❌          |
-| SSLKEYLOGFILE Export                  | ✅     | ⚠️(configuration) | ⚠️(configuration) | ✅           | ✅          | ✅                | ❌          |
+| TLS 1.3 PSK / 1-RTT                   | ✅     | ❌                | ❌                | ❌           | ❌          | ⚠️(need improved) | ❌          |
+| SSLKEYLOGFILE                         | ✅     | ⚠️(configuration) | ⚠️(configuration) | ✅           | ✅          | ✅                | ❌          |
 | ECH                                   | ✅     | ❌                | ❌                | ❌           | ❌          | ✅                | ❌          |
+| ECH KEYLOG                            | ✅     | ❌                | ❌                | ❌           | ❌          | ❌                | ❌          |
 | TLCP / SM                             | ✅     | ❌                | ❌                | ❌           | ❌          | ❌                | ❌          |
 
 * The `geektls` project is entirely AI-generated, and the conclusions are for reference only
+* `reqrio` does not provide JA3/JA4 calculation methods, but you can use `session_bytes()` to perform calculations
 
 ---
 

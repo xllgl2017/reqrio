@@ -128,7 +128,7 @@ impl Transcript {
     }
 
     pub fn update_session(&mut self, typ: HandshakeType, data: &[u8]) -> Result<(), DigestError> {
-        println!("{:?} {:?}", typ, data);
+        // println!("{:?} {:?}", typ, data);
         // println!("{} {} {} {:?}", self.mtls_enable, self.derived.ech_accepted, !self.session.initialed(), typ);
         if self.mtls_enable || self.derived.ech_accepted || !self.session.initialed() {
             match typ {
