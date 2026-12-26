@@ -14,7 +14,8 @@ pub struct QUICConnection {
     send_sample: Cipher,
     conn: Connection,
     recv_nums: QUICRange,
-    current: KeyType,
+    recv_current: KeyType,
+    send_current: KeyType,
     pub seq: u64,
     pub dcid: Vec<u8>,
     pub scid: Vec<u8>,
@@ -31,7 +32,8 @@ impl QUICConnection {
             recv_sample: Cipher::aes_128_ecb(),
             send_sample: Cipher::aes_128_ecb(),
             recv_nums: QUICRange::default(),
-            current: KeyType::Initial,
+            recv_current: KeyType::Initial,
+            send_current: KeyType::Initial,
             seq: 1,
             dcid: rand::random::<[u8; 8]>().to_vec(),
             scid: vec![],
@@ -56,7 +58,7 @@ impl QUICConnection {
 
     ///update sample cipher
     pub fn make_sample_cipher(&mut self, typ: KeyType) -> RlsResult<()> {
-        println!("{:?}-{:?}-{}", self.conn.suite, self.current, self.conn.server);
+        println!("{:?}-{:?}-{}", self.conn.suite, self.recv_current, self.conn.server);
         let cipher = self.get_cipher(self.conn.suite.aead());
         self.send_sample = Cipher::new(cipher);
         self.recv_sample = Cipher::new(cipher);
@@ -64,7 +66,8 @@ impl QUICConnection {
         self.send_sample.set_secret_key(shk, None);
         let rhk = self.conn.transcript.derived.key_block().recv_hp_key(typ, self.conn.server);
         self.recv_sample.set_secret_key(rhk, None);
-        self.current = typ;
+        self.recv_current = typ;
+        self.send_current = typ;
         Ok(())
     }
 
@@ -77,17 +80,39 @@ impl QUICConnection {
         }
     }
 
-    fn init_cipher(&mut self, suite: Option<&'static CipherSuite>, typ: KeyType) -> RlsResult<()> {
-        if self.current == typ { return Ok(()); }
-        let suite = suite.unwrap_or(self.conn.suite);
-        println!("{:?}>>{:?}; suite={:?}", self.current, typ, suite);
-        self.recv_sample = Cipher::new(self.get_cipher(suite.aead()));
-        let rhk = self.conn.transcript.derived.key_block().recv_hp_key(typ, self.conn.server);
-        self.recv_sample.set_secret_key(rhk, None);
-        let rk = self.conn.transcript.derived.key_block().recv_key(typ, self.conn.server);
-        let ri = self.conn.transcript.derived.key_block().recv_iv(typ, self.conn.server);
-        self.conn.decryptor.init_aead(*suite.aead(), AeadDir::Open, rk, ri)?;
-        self.current = typ;
+    fn init_cipher(&mut self, typ: PacketType, send: bool) -> RlsResult<()> {
+        let (suite, key_type) = match typ {
+            PacketType::Initial => (&CipherSuite::TLS_AES_128_GCM_SHA256, KeyType::Initial),
+            PacketType::Handshake => (self.conn.suite, KeyType::Handshake),
+            PacketType::Retry => return Err("conn quic retry".into()),
+            PacketType::ShortHeader => (self.conn.suite, KeyType::Application)
+        };
+
+        // if (self.recv_current == key_type && !send) || (self.send_current == key_type && send) { return Ok(()); }
+        match send {
+            true => {
+                if self.send_current == key_type { return Ok(()); }
+                println!("{:?}>>{:?}; suite={:?}", self.send_current, typ, suite);
+                self.send_sample = Cipher::new(self.get_cipher(suite.aead()));
+                let rhk = self.conn.transcript.derived.key_block().send_hp_key(key_type, self.conn.server);
+                self.send_sample.set_secret_key(rhk, None);
+                let rk = self.conn.transcript.derived.key_block().send_key(key_type, self.conn.server);
+                let ri = self.conn.transcript.derived.key_block().send_iv(key_type, self.conn.server);
+                self.conn.encryptor.init_aead(*suite.aead(), AeadDir::Seal, rk, ri)?;
+                self.send_current = key_type;
+            }
+            false => {
+                if self.recv_current == key_type { return Ok(()); }
+                println!("{:?}>>{:?}; suite={:?}", self.recv_current, typ, suite);
+                self.recv_sample = Cipher::new(self.get_cipher(suite.aead()));
+                let rhk = self.conn.transcript.derived.key_block().recv_hp_key(key_type, self.conn.server);
+                self.recv_sample.set_secret_key(rhk, None);
+                let rk = self.conn.transcript.derived.key_block().recv_key(key_type, self.conn.server);
+                let ri = self.conn.transcript.derived.key_block().recv_iv(key_type, self.conn.server);
+                self.conn.decryptor.init_aead(*suite.aead(), AeadDir::Open, rk, ri)?;
+                self.recv_current = key_type;
+            }
+        }
         Ok(())
     }
 
@@ -95,14 +120,7 @@ impl QUICConnection {
     pub fn read_message<'a>(&mut self, packet: &mut QUICPacket<'a>, reader: &mut Reader<'a>, buffer: &mut [u8]) -> RlsResult<usize> {
         let sample_offset = packet.pn_offset + 4;
         let sample = &reader.inner()[sample_offset..sample_offset + 16];
-        let suite = if packet.flag.packet_type() == PacketType::Initial { Some(&CipherSuite::TLS_AES_128_GCM_SHA256) } else { None };
-        let typ = match packet.flag.packet_type() {
-            PacketType::Initial => KeyType::Initial,
-            PacketType::Handshake => KeyType::Handshake,
-            PacketType::Retry => return Err("conn quic retry".into()),
-            PacketType::ShortHeader => KeyType::Application
-        };
-        self.init_cipher(suite, typ)?;
+        self.init_cipher(packet.flag.packet_type(), false)?;
         let mut mask = self.recv_sample.encrypt(sample)?;
         mask.truncate(5);
         packet.decode(&mask, reader).unwrap();
@@ -161,6 +179,7 @@ impl QUICConnection {
         let pn_offset = self.build_packet_header(origin, writer, flag)?;
         writer.add_len(origin.len() + 16);
         let (aad, encrypted) = writer.filled_mut().split_at_mut(pn_offset + flag.num_len());
+        self.init_cipher(flag.packet_type(), false)?;
         let nonce = self.conn.encryptor.iv.as_array(self.seq, None);
         let en_len = self.conn.encryptor.seal_extract(nonce.as_ref(), aad, origin, encrypted)?;
         let packet_len = aad.len() + en_len;

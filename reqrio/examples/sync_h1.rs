@@ -160,10 +160,10 @@ fn main() {
 
     // sleep(Duration::from_secs(5));
     // let sid2 = req.send(Method::GET, "https://cn.bing.com/?scope=web&FORM=SUPEDD&pc=U531", None).unwrap();
-    // let res1 = req.get("https://docs.rs", None).unwrap();
-    let res1 = req.get("https://www.wireshark.org/", None).unwrap();
+    let res1 = req.get("https://docs.rs", None).unwrap();
+    // let res1 = req.get("https://www.wireshark.org/", None).unwrap();
     // let res1 = req.get("https://www.coupang.com/np/categories/400536?eventCategory=breadcrumb", None).unwrap();
-    println!("{}", res1);
+    // println!("{}", res1);
     // let res1 = req.get("https://www.dickssportinggoods.com/p/2026-topps-flagship-football-mega-box-26topufang4p4ib5vqjhq/26topufang4p4ib5vqjhq", None).unwrap();
     // let res1 = req.get("https://www.coupang.com/np/categories/400536?eventCategory=breadcrumb", None).unwrap();
     // println!("{}", res1.raw_string());

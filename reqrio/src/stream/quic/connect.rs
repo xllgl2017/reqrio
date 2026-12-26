@@ -159,13 +159,13 @@ impl<'a> QUICConnect<'a, std::net::UdpSocket> {
                 let crypto = self.build_crypto()?;
                 self.state.send(crypto, flag, false)?;
             }
-
-            if self.state.handshake_finish { break; }
-            let off = self.state.read_next_packet().wait()?;
-            if self.state.conn.recv_nums().need_ack(self.state.detect_time.max_ack_delay) && let Some(ack) = self.state.build_ack(true) {
-                self.state.send(ack, QUICFlag::new(PacketType::Handshake), true)?;
+            let state=self.state.deref_mut();
+            if state.handshake_finish { break; }
+            let off = state.read_next_packet().wait()?;
+            if state.conn.recv_nums().need_ack(state.detect_time.max_ack_delay) && let Some(ack) = state.build_ack(true) {
+                state.send(ack, QUICFlag::new(state.current), true)?;
             };
-            match self.state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
+            match state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
                 Err(HlsError::QUIC(QUICError::InitialRetry)) => self.initial_retry()?,
                 Ok(_) => {}
                 Err(e) => return Err(e),
@@ -215,12 +215,13 @@ impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
                 }
                 Poll::Ready(off) => off,
             };
-            let pending = if connector.state.conn.recv_nums().need_ack(connector.state.detect_time.max_ack_delay) &&
-                let Some(ack) = connector.state.build_ack(true) {
-                connector.state.make_message(ack, QUICFlag::new(PacketType::Handshake), true)?;
-                connector.state.poll_flush(cx)?.is_pending()
+            let state=connector.state.deref_mut();
+            let pending = if state.conn.recv_nums().need_ack(state.detect_time.max_ack_delay) &&
+                let Some(ack) = state.build_ack(true) {
+                state.make_message(ack, QUICFlag::new(state.current), true)?;
+                state.poll_flush(cx)?.is_pending()
             } else { false };
-            match connector.state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
+            match state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
                 Err(HlsError::QUIC(QUICError::InitialRetry)) => connector.initial_retry()?,
                 Ok(_) => {}
                 Err(e) => return Poll::Ready(Err(e)),
