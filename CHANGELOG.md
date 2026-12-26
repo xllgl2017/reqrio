@@ -1,8 +1,78 @@
+# reqrio-v0.5.0
+
+`v0.5.0` 新增后量子签名，稳定内置 DoH（DNS-over-HTTPS）、QUIC、TLS 1.3 协议栈。以适应加密通信、
+高隐私与面向未来的网络环境。
+
+### 🕵️ 稳定ECH [#41](https://github.com/xllgl2017/reqrio/pull/41)
+
+- 完善 ECH的`ClientHelloInner`编码
+- 实现 RFC 9180（HPKE）密钥调度
+- 通过 `with_ech(true)` / `set_ech(true)` 开启 ECH。并自动查询 ECH 配置
+- 支持通过`ech::add`手动注册 ECH 配置，无需`set_ech`
+- 新增 ECH 密钥日志导出（`EchKeyLogExport`），便于调试与流量分析
+
+```rust
+use reqrio::{ech, hex, ScReq, Time};
+
+// 方式一：自动解析并缓存 ECH 配置
+let mut req = ScReq::new().with_ech(true);
+
+// 方式二：手动注册 ECH 配置
+let raw = hex::decode("fe0d...").unwrap();
+ech::add( & raw, "crypto.cloudflare.com", Time::now_secs()).unwrap();
+```
+
+### 🔐TLS 1.3新增和优化
+
+- 新增 MLDSA44/65/87 的签名、验签与证书支持 [#48](https://github.com/xllgl2017/reqrio/pull/48)
+- 支持 ML-DSA签名上下文（RFC 9882）
+```rust
+use reqrio::{ech, hex, ScReq, Time};
+
+let mut req = ScReq::new().with_sig_ctx(b"custom context");
+
+```
+- 支持会话恢复`1-RTT` [#30](https://github.com/xllgl2017/reqrio/issues/30) [#48](https://github.com/xllgl2017/reqrio/pull/48)
+- 优化了`CertificateRequest`的处理
+
+### 🚀 QUIC完善
+
+- 优化udp报文读取
+- 新增丢包检测与重传
+- 支持ACK延迟检测与计算
+- 优化读取超时
+- 改进了连接建立期间对 `CertificateRequest` 与重密钥（re-keying）的处理。
+
+### 🛠️ 问题修复
+
+- 修复 H2 `content-length` 请求头顺序问题。
+- 修复 HTTP/3 响应头处理问题。
+- 修复 Linux 下的 DNS 行为。
+- 修复在缺少 `examples` / `deps` 目录时的构建失败问题。
+- 进一步完善文档。
+
+### 🧩 其他优化
+- 新增异步 DNS / DoH [#42](https://github.com/xllgl2017/reqrio/pull/42)
+- `Request` / `Response` 字段公开
+- 证书认证迁移到`CertAuth`
+- 异步特性名由 `aync` 改为 `async`。
+- 重构 `Certificate` 处理，提供更清晰的证书链 / 校验接口。
+
+
+## 联系
+
+- Telegram: https://t.me/+VVfbAeug-ohhZjU1
+- QQ: 1083315546
+
+---
+
+**完整变更日志**：https://github.com/xllgl2017/reqrio/compare/0.4.2...0.5.0
+
 # reqrio-v0.4.1
 
 * Fix idx finger
 * Fix build fail on Rust v1.100
-* Fix some bug 
+* Fix some bug
 
 # reqrio-v0.4.1
 
