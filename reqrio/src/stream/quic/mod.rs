@@ -70,7 +70,9 @@ impl DetectTime {
 
 pub struct QUICStream<S> {
     socket: S,
-    udp_read_buffer: Writer,
+
+    udp_read_packets: HashMap<PacketType, Vec<Buffer>>,
+
     tr_last_offset: usize,
     tls_read_buffer: Writer,
     udp_write_buffer: Writer,
@@ -86,9 +88,8 @@ pub struct QUICStream<S> {
     hello_retrying: bool,
     crypto_offset: usize,
 
-    packet_offsets: Vec<(PacketType, Range<usize>)>,
     current: PacketType,
-    idle_buffer: Vec<(u64, Writer)>,
+    idle_buffer: Vec<Writer>,
 
     buffer_size: u64,
     task_buffer: HashMap<u64, (Writer, usize)>,
@@ -106,7 +107,7 @@ impl<S> QUICStream<S> {
         QUICConnect {
             state: QUICConnState::Connecting(Box::new(QUICStream {
                 socket,
-                udp_read_buffer: Writer::with_capacity(6000),
+                udp_read_packets: HashMap::with_capacity(10),
                 tr_last_offset: 0,
                 tls_read_buffer: Writer::with_capacity(8192),
                 udp_write_buffer: Writer::with_capacity(1500),
@@ -118,7 +119,6 @@ impl<S> QUICStream<S> {
                 encrypted_channel: false,
                 hello_retrying: false,
                 crypto_offset: 0,
-                packet_offsets: Vec::with_capacity(10),
                 current: PacketType::Initial,
                 idle_buffer: Vec::with_capacity(10),
                 buffer_size: 0,
@@ -178,10 +178,10 @@ impl<S> QUICStream<S> {
         }
     }
 
-    fn free_buffer(task_buffer: &mut HashMap<u64, (Writer, usize)>, idle_buffer: &mut Vec<(u64, Writer)>, bid: u64) -> Result<(), QUICError> {
+    fn free_buffer(task_buffer: &mut HashMap<u64, (Writer, usize)>, idle_buffer: &mut Vec<Writer>, bid: u64) -> Result<(), QUICError> {
         if task_buffer[&bid].1 <= 1 {
             if let Some((buffer, _)) = task_buffer.remove(&bid) {
-                idle_buffer.push((bid, buffer))
+                idle_buffer.push(buffer)
             }
         } else if let Some((_, buf_ref)) = task_buffer.get_mut(&bid) {
             *buf_ref -= 1;
@@ -189,32 +189,38 @@ impl<S> QUICStream<S> {
         Ok(())
     }
 
-    fn handle_packet(&mut self, mut off: Range<usize>) -> Result<(), QUICError> {
-        let mut idle_buffer = self.alloc_buffer();
-        let mut reader = Reader::from_slice(self.udp_read_buffer.slice(off.clone()));
-        let mut packet = QUICPacket::from_reader(&mut reader)?;
-        if packet.flag().packet_type() == PacketType::Initial {
-            self.conn.make_initial_cipher(false)?;
-        } else if packet.flag().packet_type() == PacketType::Retry {
-            self.conn.retry(&packet);
-            return Err(QUICError::InitialRetry);
+    fn handle_packet(&mut self, mut buffer: Buffer) -> Result<(), QUICError> {
+        while !buffer.is_empty() {
+            let mut reader = Reader::from_slice(buffer.filled());
+            let mut packet = QUICPacket::from_reader(&mut reader)?;
+            if packet.flag().packet_type() > self.current {
+                let bufs = self.udp_read_packets.entry(packet.flag().packet_type()).or_insert_with(||
+                    Vec::with_capacity(10));
+                bufs.push(buffer);
+                return Ok(());
+            }
+            if packet.flag().packet_type() == PacketType::Initial {
+                self.conn.make_initial_cipher(false)?;
+            } else if packet.flag().packet_type() == PacketType::Retry {
+                self.conn.retry(&packet);
+                self.idle_buffer.push(buffer);
+                return Err(QUICError::InitialRetry);
+            }
+            let mut idle_buffer = self.alloc_buffer();
+            if self.conn.dcid != packet.sc_id().as_ref() && !packet.sc_id().as_ref().is_empty() {
+                self.conn.dcid = packet.sc_id().to_vec();
+            }
+            let len = self.conn.read_message(&mut packet, &mut reader, idle_buffer.unfilled())?;
+            idle_buffer.add_len(len);
+            assert_eq!(packet.len(), reader.position());
+            self.handle_frames(self.buffer_size + 1, idle_buffer)?;
+            self.buffer_size += 1;
+            let zero_len = reader.find(|&b| b != 0).unwrap_or(reader.unread_len());
+            reader.read_slice(zero_len)?;
+            buffer.used_empty(reader.position());
         }
-        if self.conn.dcid != packet.sc_id().as_ref() && !packet.sc_id().as_ref().is_empty() {
-            self.conn.dcid = packet.sc_id().to_vec();
-        }
-        let len = self.conn.read_message(&mut packet, &mut reader, idle_buffer.unfilled())?;
-        idle_buffer.add_len(len);
-        assert_eq!(packet.len(), reader.position());
-        let zero_len = reader.find(|&b| b != 0).unwrap_or(reader.unread_len());
-        reader.read_slice(zero_len)?;
-        off.start += reader.position();
-        if !off.is_empty() {
-            let flag = QUICFlag::from_raw(reader.inner()[reader.position()]);
-            self.packet_offsets.insert(0, (flag.packet_type(), off));
-        }
-        let bid = self.buffer_size + 1;
-        self.buffer_size += 1;
-        self.handle_frames(bid, idle_buffer)
+        self.idle_buffer.push(buffer);
+        Ok(())
     }
 
     fn check_packet_lost(&mut self, lastest_ack: u64) {
@@ -241,7 +247,7 @@ impl<S> QUICStream<S> {
                     if largest_acknowledged == pn {
                         self.detect_time.update_rtt(ack_delay, &packet.sent_at)
                     }
-                    self.idle_buffer.push((self.buffer_size.wrapping_add(1), packet.buffer))
+                    self.idle_buffer.push(packet.buffer)
                 };
             }
         };
@@ -260,7 +266,7 @@ impl<S> QUICStream<S> {
         let mut reader = Reader::from_slice(buffer.filled());
         let mut buf_ref = 0;
         while reader.unread_len() > 0 {
-            let frame = QUICFrame::from_reader(&mut reader)?;
+            let frame = QUICFrame::from_reader(&mut reader).unwrap();
             // println!("{:?}", frame);
             match frame {
                 QUICFrame::Ack {
@@ -305,13 +311,22 @@ impl<S> QUICStream<S> {
                     }).collect::<Vec<_>>();
                     for lost_num in lost_nums {
                         if let Some(packet) = self.sent_packets.remove(&lost_num) {
-                            self.idle_buffer.push((self.buffer_size + 1, packet.buffer));
-                            self.buffer_size += 1;
+                            self.idle_buffer.push(packet.buffer);
                         }
                     }
                     self.lost_packets.retain(|x| x.flag.packet_type() != PacketType::Handshake &&
                         x.flag.packet_type() != PacketType::Initial);
                     self.conn.recv_nums_mut().last_sent = Instant::now();
+                    if let Some(packets) = self.udp_read_packets.remove(&PacketType::Initial) {
+                        for packet in packets {
+                            self.idle_buffer.push(packet);
+                        }
+                    }
+                    if let Some(packets) = self.udp_read_packets.remove(&PacketType::Handshake) {
+                        for packet in packets {
+                            self.idle_buffer.push(packet);
+                        }
+                    }
                 }
                 QUICFrame::Ping |
                 QUICFrame::Padding(_) |
@@ -326,11 +341,11 @@ impl<S> QUICStream<S> {
         Ok(())
     }
 
-    pub(crate) fn handle_queues<F>(&mut self, off: Range<usize>, streams: &mut HashMap<u64, http3::H3StreamParam>, mut worker: F) -> HlsResult<()>
+    pub(crate) fn handle_queues<F>(&mut self, buffer: Buffer, streams: &mut HashMap<u64, http3::H3StreamParam>, mut worker: F) -> HlsResult<()>
     where
         F: FnMut(&mut HashMap<u64, http3::H3StreamParam>, &u64, &mut Vec<Queue>, &HashMap<u64, (Writer, usize)>) -> HlsResult<Option<u64>>,
     {
-        self.handle_packet(off)?;
+        self.handle_packet(buffer)?;
         let mut keys = Vec::with_capacity(self.buffer_queues.len());
 
         for (qid, queues) in &mut self.buffer_queues {
@@ -366,8 +381,7 @@ impl<S> QUICStream<S> {
 
 
     pub fn alloc_buffer(&mut self) -> Buffer {
-        let mut buffer = self.idle_buffer.pop().map(|x| x.1).unwrap_or_else(||
-            Buffer::with_capacity(1500));
+        let mut buffer = self.idle_buffer.pop().unwrap_or_else(|| Buffer::with_capacity(1500));
         buffer.reset();
         assert!(buffer.is_empty());
         assert_eq!(buffer.offset(), 0usize..0);

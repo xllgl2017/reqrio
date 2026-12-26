@@ -88,7 +88,6 @@ impl QUICConnection {
             PacketType::ShortHeader => (self.conn.suite, KeyType::Application)
         };
 
-        // if (self.recv_current == key_type && !send) || (self.send_current == key_type && send) { return Ok(()); }
         match send {
             true => {
                 if self.send_current == key_type { return Ok(()); }

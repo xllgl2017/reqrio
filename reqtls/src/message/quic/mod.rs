@@ -5,7 +5,7 @@ use crate::{u24, Buf, Writer, BufferError, Reader};
 pub use frame::{QUICFrame, QUICFrameFlag, AckRange, TrpErrKind};
 
 
-#[derive(Default, Copy, Clone, PartialEq)]
+#[derive(Default, Copy, Clone, PartialEq, Hash, Eq)]
 #[cfg_attr(debug_assertions, derive(Debug))]
 pub enum PacketType {
     #[default]

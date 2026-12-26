@@ -91,8 +91,8 @@ async fn main() {
     // let res2 = req.recv(sid2).await.unwrap();
     // println!("{}", res2.raw_string());
     // println!("{}", Time::now().as_mills() - t.as_mills())
-    // let res1 = req.get("https://docs.rs", None).await.unwrap();
-    let res1 = req.get("https://www.bing.com", None).await.unwrap();
+    let res1 = req.get("https://docs.rs", None).await.unwrap();
+    // let res1 = req.get("https://www.bing.com", None).await.unwrap();
     // let res1 = req.get("https://202.89.233.101".sni("cn.bing.com"), None).await.unwrap();
     // let res1=req.get("https://m.so.com",None).await.unwrap();
     // let res1 = req.get("https://httpbin.reqrio.com", None).await.unwrap();

@@ -7,6 +7,8 @@ use std::ops::{Deref, DerefMut};
 use std::pin::Pin;
 #[cfg(feature = "async")]
 use std::task::{Context, Poll};
+use std::thread::sleep;
+use std::time::Duration;
 use crate::*;
 
 pub(crate) enum QUICConnState<S> {
@@ -65,8 +67,7 @@ impl<'a, S> QUICConnect<'a, S> {
     fn initial_retry(&mut self) -> Result<(), QUICError> {
         self.state.crypto_offset = 0;
         self.state.tr_last_offset = 0;
-        self.state.udp_read_buffer.reset();
-        self.state.packet_offsets.clear();
+        self.state.udp_read_packets.clear();
         self.state.current = PacketType::Initial;
         self.state.lost_packets.clear();
         self.state.sent_packets.clear();
@@ -105,14 +106,12 @@ impl<'a, S> QUICConnect<'a, S> {
                 state.tr_last_offset = 0;
                 state.crypto_offset = 0;
                 while let Some(packet) = state.lost_packets.pop() {
-                    state.idle_buffer.push((state.buffer_size + 1, packet.buffer));
-                    state.buffer_size += 1;
+                    state.idle_buffer.push(packet.buffer);
                 }
                 let keys = state.sent_packets.keys().cloned().collect::<Vec<_>>();
                 for key in keys {
                     if let Some(packet) = state.sent_packets.remove(&key) {
-                        state.idle_buffer.push((state.buffer_size + 1, packet.buffer));
-                        state.buffer_size += 1;
+                        state.idle_buffer.push(packet.buffer);
                     }
                 }
                 return Ok(());
@@ -152,6 +151,7 @@ impl<'a> QUICConnect<'a, std::net::UdpSocket> {
             self.build_client_hello(false)?;
         }
         loop {
+            sleep(Duration::from_millis(100));
             while !self.state.tls_write_buffer.is_empty() {
                 let state = self.state.deref_mut();
                 if state.hello_retrying { state.tls_write_buffer.used_empty(5); }
@@ -159,13 +159,13 @@ impl<'a> QUICConnect<'a, std::net::UdpSocket> {
                 let crypto = self.build_crypto()?;
                 self.state.send(crypto, flag, false)?;
             }
-            let state=self.state.deref_mut();
+            let state = self.state.deref_mut();
             if state.handshake_finish { break; }
-            let off = state.read_next_packet().wait()?;
+            let buffer = state.read_next_packet().wait()?;
             if state.conn.recv_nums().need_ack(state.detect_time.max_ack_delay) && let Some(ack) = state.build_ack(true) {
                 state.send(ack, QUICFlag::new(state.current), true)?;
             };
-            match state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
+            match state.handle_queues(buffer, &mut Default::default(), |_, _, _, _| Ok(None)) {
                 Err(HlsError::QUIC(QUICError::InitialRetry)) => self.initial_retry()?,
                 Ok(_) => {}
                 Err(e) => return Err(e),
@@ -208,20 +208,20 @@ impl<'a> Future for QUICConnect<'a, tokio::net::UdpSocket> {
             if connector.state.handshake_finish { break; }
             connector.state.detect_time.timeout.reset_read();
             let mut reader = connector.state.read_next_packet();
-            let off = match Pin::new(&mut reader).poll(cx)? {
+            let buffer = match Pin::new(&mut reader).poll(cx)? {
                 Poll::Pending => {
                     connector.state.detect_time.timeout.connect_timeout(cx)?;
                     return Poll::Pending;
                 }
-                Poll::Ready(off) => off,
+                Poll::Ready(res) => res,
             };
-            let state=connector.state.deref_mut();
+            let state = connector.state.deref_mut();
             let pending = if state.conn.recv_nums().need_ack(state.detect_time.max_ack_delay) &&
                 let Some(ack) = state.build_ack(true) {
                 state.make_message(ack, QUICFlag::new(state.current), true)?;
                 state.poll_flush(cx)?.is_pending()
             } else { false };
-            match state.handle_queues(off, &mut Default::default(), |_, _, _, _| Ok(None)) {
+            match state.handle_queues(buffer, &mut Default::default(), |_, _, _, _| Ok(None)) {
                 Err(HlsError::QUIC(QUICError::InitialRetry)) => connector.initial_retry()?,
                 Ok(_) => {}
                 Err(e) => return Poll::Ready(Err(e)),
