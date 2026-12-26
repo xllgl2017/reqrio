@@ -36,6 +36,9 @@ streaming upload and download, and a low-memory design.
 languages via ffi. It supports HTTP/1.1, HTTP/2.0, and HTTP/3 over QUIC when the `quic` feature is enabled;
 TLS supports TLS 1.2 and TLS 1.3.
 
+&nbsp;&nbsp;&nbsp; &nbsp;&nbsp;&nbsp;It also provides privacy-enhancing ECH (Encrypted ClientHello) with HPKE, built-in DoH (DNS-over-HTTPS)
+resolution, and post-quantum ML-DSA (MLDSA44/65/87) signatures.
+
 ## reqrio focuses on another type of issue:
 
 - Is the TLS ClientHello consistent with the browser?
@@ -65,6 +68,10 @@ TLS supports TLS 1.2 and TLS 1.3.
 - ALPN / SNI control
 - Session Ticket / Resumption support
 - JA3 / JA4 fingerprint generation foundation
+- ECH (Encrypted ClientHello) with HPKE (RFC 9180)
+- QUIC / TLS 1.3 support (with the `quic` feature), including 1-RTT and external PSK
+- Post-quantum ML-DSA (MLDSA44/65/87) signatures
+- TLCP / SM2 support for the GM
 
 > ⚠️ reqtls is not a system TLS wrapper, but rather an orchestratable TLS handshake constructor.
 
@@ -99,6 +106,7 @@ TLS supports TLS 1.2 and TLS 1.3.
 | TLS Session Resumption         | ✅     | ⚠️(limited)       | ⚠️(limited)          | ⚠️(limited) | ✅      | ⚠️(limited) |
 | mTLS (HTTP, client cert)       | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
 | UA / TLS Coordination          | ✅     | ❌                | ✅                   | ❌          | ✅      | ❌          |
+| Built-in DoH (DNS-over-HTTPS)  | ✅     | ❌                | ❌                   | ❌          | ❌      | ❌          |
 
 * The `geektls` project is entirely AI-generated, and the conclusions are for reference only
 
@@ -133,6 +141,7 @@ TLS supports TLS 1.2 and TLS 1.3.
 | ECH                                   | ✅     | ❌                | ❌                | ❌           | ❌          | ✅                | ❌          |
 | ECH KEYLOG                            | ✅     | ❌                | ❌                | ❌           | ❌          | ❌                | ❌          |
 | TLCP / SM                             | ✅     | ❌                | ❌                | ❌           | ❌          | ❌                | ❌          |
+| ML-DSA (Post-Quantum)                 | ✅     | ❌                | ❌                | ❌           | ❌          | ❌                | ❌          |
 
 * The `geektls` project is entirely AI-generated, and the conclusions are for reference only
 * `reqrio` does not provide JA3/JA4 calculation methods, but you can use `session_bytes()` to perform calculations
@@ -207,6 +216,15 @@ reqrio adopts a layered network stack design:
 - [x] TLS 1.3 Fingerprint / ClientHello control
 - [x] HTTP/3 support when the `quic` feature is enabled
 - [x] QUIC transport support when the `quic` feature is enabled
+
+---
+
+### v0.5
+
+- [x] ECH (Encrypted ClientHello) with HPKE
+- [x] Built-in DoH (DNS-over-HTTPS) resolution
+- [x] ML-DSA (MLDSA44/65/87) post-quantum signatures
+- [x] QUIC 1-RTT and external PSK support
 
 ---
 

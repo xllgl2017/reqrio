@@ -62,6 +62,9 @@ network tools, and custom TLS client/proxy development.
 * RSA_PKCS1_SHA384
 * RSA_PKCS1_SHA512
 * ECC_SM2_ASN1
+* MLDSA44
+* MLDSA65
+* MLDSA87
 
 ### Password Curve
 
@@ -98,7 +101,7 @@ Connection::read_message(int,out)
 
 For specific details, please refer to
 
-* [async_stream](https://github.com/xllgl2017/reqrio/blob/master/reqrio/src/stream/aync/tls/mode)
+* [TlsStream](https://github.com/xllgl2017/reqrio/blob/master/reqrio/src/stream/tls_stream.rs)
 * [sync_stream](https://github.com/xllgl2017/reqrio/blob/master/reqrio/src/stream/sync_stream.rs)
 
 ## Certificate related support
@@ -121,7 +124,7 @@ fn dd() {
     //Read certificate private key
     let certificate_key = RsaKey::from_pri_pem_file(key)?;
     //Certificate writing
-    fs::write("1.der", certificates[0].as_der().as_slice()).unwrap();
+    fs::write("1.der", certificates[0].as_der()?.as_slice()).unwrap();
 }
 ```
 

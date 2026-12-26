@@ -32,6 +32,8 @@ HTTP 请求库，主要用于需要精确控制网络行为的场景，
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`reqrio`是由Rust编写HTTP客户端请求库,并通过ffi绑定到多个语言。支持HTTP/1.1、HTTP/2.0，
 并在启用 `quic` 特性时支持 HTTP/3 / QUIC；TLS 支持 TLS 1.2 和 TLS 1.3。
 
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;同时提供基于 HPKE 的 ECH（加密 ClientHello）、内置 DoH（DNS-over-HTTPS）解析，以及后量子 ML-DSA（MLDSA44/65/87）签名。
+
 ## reqrio 更关注另一类问题：
 
 - TLS ClientHello 是否与浏览器一致
@@ -56,6 +58,10 @@ HTTP 请求库，主要用于需要精确控制网络行为的场景，
 - ALPN / SNI 控制
 - Session Ticket / Resumption 支持
 - JA3 / JA4 fingerprint 生成基础
+- 基于 HPKE（RFC 9180）的 ECH（加密 ClientHello）
+- QUIC / TLS 1.3 支持（需启用 `quic` 特性），包含 1-RTT 与外部 PSK
+- 后量子 ML-DSA（MLDSA44/65/87）签名
+- 面向国密生态的 TLCP / SM2 支持
 
 > ⚠️ reqtls 并不是系统 TLS wrapper，而是可编排 TLS handshake 构造器
 
@@ -90,6 +96,7 @@ HTTP 请求库，主要用于需要精确控制网络行为的场景，
 | TLS会话恢复           | ✅     | ⚠️(有限)    | ⚠️(有限)   | ⚠️(有限)  | ✅      | ⚠️(有限) |
 | mTls双向证书HTTP      | ✅     | ✅          | ✅         | ✅        | ✅      | ✅       |
 | UA / TLS 联动         | ✅     | ❌          | ✅         | ❌        | ✅      | ❌       |
+| 内置 DoH（DNS-over-HTTPS） | ✅     | ❌          | ❌         | ❌        | ❌      | ❌       |
 
 * geektls项目整体是AI生成，结论仅参考
 
@@ -124,6 +131,7 @@ HTTP 请求库，主要用于需要精确控制网络行为的场景，
 | ECH                      | ✅     | ❌          | ❌         | ❌       | ❌        | ✅         | ❌       |
 | ECH KEYLOG               | ✅     | ❌          | ❌         | ❌       | ❌        | ❌         | ❌       |
 | TLCP / SM                | ✅     | ❌          | ❌         | ❌       | ❌        | ❌         | ❌       |
+| ML-DSA 后量子签名        | ✅     | ❌          | ❌         | ❌       | ❌        | ❌         | ❌       |
 
 * `geektls`项目整体是AI生成，结论仅参考
 * `reqrio`不提供JA3/JA4计算方法，但你可以通过`session_bytes()`进行计算
@@ -197,6 +205,15 @@ reqrio 采用分层网络栈设计：
 - [x] TLS 1.3 指纹 / ClientHello 控制
 - [x] HTTP/3（需启用 `quic` 特性）
 - [x] QUIC（需启用 `quic` 特性）
+
+---
+
+### v0.5
+
+- [x] 基于 HPKE 的 ECH（加密 ClientHello）
+- [x] 内置 DoH（DNS-over-HTTPS）解析
+- [x] ML-DSA（MLDSA44/65/87）后量子签名
+- [x] QUIC 1-RTT 与外部 PSK 支持
 
 ---
 

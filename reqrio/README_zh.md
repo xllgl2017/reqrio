@@ -29,6 +29,8 @@
 | **Cookie 管理** | 自动继承与会话维持                       |
 | **压缩支持**    | Gzip、Deflate、Brotli、Zstd              |
 | **多语言绑定**  | Rust、Python、Java、Node.js、Go、Qt/C++  |
+| **隐私增强**    | 基于 HPKE 的 ECH（加密 ClientHello）、内置 DoH/DNS |
+| **后量子**      | ML-DSA（MLDSA44/65/87）签名             |
 
 ---
 
@@ -82,7 +84,7 @@ ClientHello 和 TLS 行为。
 ```rust
 use reqrio::*;
 
-let fingerprint = Fingerprint::from_builtin("chrome-152") ?;
+let fingerprint = Fingerprint::from_builtin("win-x64-chrome-152", "<token>", true)?;
 let mut req = ScReq::new().with_fingerprint(fingerprint).with_alpn(ALPN::HTTP20);
 ```
 
@@ -91,8 +93,9 @@ let mut req = ScReq::new().with_fingerprint(fingerprint).with_alpn(ALPN::HTTP20)
 ```rust
 use reqrio::*;
 
-let client_hello = hex::decode("...") ?;
-let mut req = ScReq::new().with_fingerprint(Fingerprint::from_client_hello(client_hello, "<token>") ? );
+let client_hello = hex::decode("...")?;
+let fingerprint = Fingerprint::from_client_hello(Version::TLS_1_3, client_hello, "<token>")?;
+let mut req = ScReq::new().with_fingerprint(fingerprint);
 ```
 
 ---
@@ -131,10 +134,10 @@ use reqrio::*;
 
 fn main() {
     let mut req = ScReq::new();
-    let mut res = req.get("https://www.baidu.com", None).unwrap();
-    let header = res.header();
-    let body = res.decode_body().unwrap();
-    let json = res.json().unwrap();
+    let res = req.get("https://www.baidu.com", None).unwrap();
+    let header = &res.header;
+    let status = res.status;
+    let body = res.as_text().unwrap();
 }
 ```
 
@@ -200,13 +203,27 @@ use reqrio::*;
 
 fn main() {
     let mut ws = WebSocket::open_sync("wss://echo.websocket.org").unwrap();
-    ws.write_frame(WsFrame::new_text(true, "Hello")).unwrap();
-    let frame = ws.read_frame().unwrap();
+    ws.send_text("Hello").wait().unwrap();
+    let frame = ws.read_frame().wait().unwrap();
     println!("Received: {:?}", frame);
 }
 ```
 
 异步版本也可使用 `WebSocket::open_async(url)`。
+
+---
+
+## �️ ECH（加密 ClientHello）
+
+开启 ECH 可向链路中间设备隐藏请求的 SNI：
+
+```rust
+use reqrio::*;
+
+let mut req = ScReq::new().with_ech(true);
+```
+
+也可以使用 `ech::add` 手动注册配置（例如预先获取的 `ECHConfig`），即使关闭自动 DNS 查询仍可完成 ECH 编码。
 
 ---
 

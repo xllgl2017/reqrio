@@ -9,12 +9,10 @@
 * 可控性强：开发者可以直接访问 TLS 记录层及握手流程
 * 适合协议开发：方便用于网络代理、调试工具或协议实验
 
-## TLS记录层（TLS1.2）
+## TLS记录层（TLS1.2 和 TLS1.3）
 
-`reqtls` 当前实现了 TLS 1.2 记录层（Record Layer） 的核心功能，用于在 TCP 连接之上提供加密通信能力。该实现主要面向
+`reqtls` 实现了 TLS 1.2 与 TLS 1.3 记录层（Record Layer） 的核心功能，用于在 TCP 连接之上提供加密通信能力。该实现主要面向
 协议研究、网络工具及自定义 TLS 客户端/代理开发。
-
-未来版本计划逐步支持 TLS 1.3。
 
 #### 已支持的密码算法
 
@@ -60,6 +58,9 @@
 * RSA_PKCS1_SHA384
 * RSA_PKCS1_SHA512
 * ECC_SM2_ASN1
+* MLDSA44
+* MLDSA65
+* MLDSA87
 
 ### 密码曲线
 
@@ -96,7 +97,7 @@ Connection::read_message(int,out)
 
 具体可以参考
 
-* [async_stream](https://github.com/xllgl2017/reqrio/blob/master/reqrio/src/stream/aync/tls/mode)
+* [TlsStream](https://github.com/xllgl2017/reqrio/blob/master/reqrio/src/stream/tls_stream.rs)
 * [sync_stream](https://github.com/xllgl2017/reqrio/blob/master/reqrio/src/stream/sync_stream.rs)
 
 ## 证书相关支持
@@ -116,7 +117,7 @@ fn dd() {
     //读取证书私钥
     let certificate_key = RsaKey::from_pri_pem_file(key)?;
     //证书写出
-    fs::write("1.der", certificates[0].as_der().as_slice()).unwrap();
+    fs::write("1.der", certificates[0].as_der()?.as_slice()).unwrap();
 }
 ```
 

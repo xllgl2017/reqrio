@@ -8,12 +8,18 @@
 //! * High controllability: Developers can directly access the TLS record layer and handshake process
 //! * Suitable for protocol development: Easy to use for network proxies, debugging tools, or protocol experiments
 //!
-//! ## TLS Record Layer (TLS1.2)
+//! ## TLS Record Layer (TLS1.2 and TLS1.3)
 //!
-//! `reqtls` currently implements the core functionality of TLS 1.2 Record Layer, which is used to provide encrypted communication capabilities over TCP connections. This implementation is mainly aimed at
+//! `reqtls` implements the core functionality of the TLS 1.2 and TLS 1.3 Record Layer, which is used to provide
+//! encrypted communication capabilities over TCP connections. This implementation is mainly aimed at
 //! Protocol research, network tools, and custom TLS client/proxy development.
 //!
-//! Future versions are planned to gradually support TLS 1.3.
+//! Additional protocol capabilities include:
+//!
+//! * ECH (Encrypted ClientHello) with HPKE (RFC 9180) key encapsulation and ECH keylog export
+//! * QUIC / TLS 1.3 support (with the `quic` feature), including 1-RTT, external PSK and key updates
+//! * Post-quantum signatures (MLDSA44/65/87) and hybrid key exchange groups (X25519MLKEM768, SecP256r1MLKEM768)
+//! * TLCP / SM2 support for the Chinese national cryptography (GM) ecosystem
 //!
 //! #### Supported password algorithms
 //!
@@ -59,6 +65,9 @@
 //! * RSA_PKCS1_SHA384
 //! * RSA_PKCS1_SHA512
 //! * ECC_SM2_ASN1
+//! * MLDSA44
+//! * MLDSA65
+//! * MLDSA87
 //!
 //! ### Password Curve
 //!
@@ -95,8 +104,7 @@
 //!
 //! For specific details, please refer to
 //!
-//! * [async_stream](https://github.com/xllgl2017/reqrio/blob/master/reqrio/src/stream/async_stream.rs)
-//! * [sync_stream](https://github.com/xllgl2017/reqrio/blob/master/reqrio/src/stream/sync_stream.rs)
+//! * [TlsStream](https://github.com/xllgl2017/reqrio/blob/master/reqrio/src/stream/tls_stream.rs)
 //!
 //! ## Certificate related support
 //!

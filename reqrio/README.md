@@ -30,6 +30,8 @@ Unlike HTTP clients that prioritize ease of use, `reqrio` focuses on:
 | **Cookie Management**       | automatic inheritance and session persistence                            |
 | **Compression**             | Gzip, Deflate, Brotli, Zstd                                              |
 | **Multi-language Bindings** | Rust, Python, Java, Node.js, Go, Qt/C++                                  |
+| **Privacy**                 | ECH (Encrypted ClientHello) with HPKE, built-in DoH/DNS                 |
+| **Post-Quantum**            | ML-DSA (MLDSA44/65/87) signatures                                       |
 
 ---
 
@@ -84,7 +86,7 @@ handshake constructor designed for browser-level ClientHello and TLS behavior bu
 ```rust
 use reqrio::*;
 
-let fingerprint = Fingerprint::from_builtin("chrome-152") ?;
+let fingerprint = Fingerprint::from_builtin("win-x64-chrome-152", "<token>", true)?;
 let mut req = ScReq::new().with_fingerprint(fingerprint).with_alpn(ALPN::HTTP20);
 ```
 
@@ -93,8 +95,9 @@ You can also build a custom fingerprint from a ClientHello payload:
 ```rust
 use reqrio::*;
 
-let client_hello = hex::decode("...") ?;
-let mut req = ScReq::new().with_fingerprint(Fingerprint::from_client_hello(client_hello, "<token>") ? );
+let client_hello = hex::decode("...")?;
+let fingerprint = Fingerprint::from_client_hello(Version::TLS_1_3, client_hello, "<token>")?;
+let mut req = ScReq::new().with_fingerprint(fingerprint);
 ```
 
 ---
@@ -133,10 +136,10 @@ use reqrio::*;
 
 fn main() {
     let mut req = ScReq::new();
-    let mut res = req.get("https://www.baidu.com", None).unwrap();
-    let header = res.header();
-    let body = res.decode_body().unwrap();
-    let json = res.json().unwrap();
+    let res = req.get("https://www.baidu.com", None).unwrap();
+    let header = &res.header;
+    let status = res.status;
+    let body = res.as_text().unwrap();
 }
 ```
 
@@ -202,13 +205,28 @@ use reqrio::*;
 
 fn main() {
     let mut ws = WebSocket::open_sync("wss://echo.websocket.org").unwrap();
-    ws.write_frame(WsFrame::new_text(true, "Hello")).unwrap();
-    let frame = ws.read_frame().unwrap();
+    ws.send_text("Hello").wait().unwrap();
+    let frame = ws.read_frame().wait().unwrap();
     println!("Received: {:?}", frame);
 }
 ```
 
 The async variant is also available as `WebSocket::open_async(url)`.
+
+---
+
+## �️ ECH (Encrypted ClientHello)
+
+Enable ECH to hide the requested SNI from on-path observers:
+
+```rust
+use reqrio::*;
+
+let mut req = ScReq::new().with_ech(true);
+```
+
+A configuration can also be registered manually with `ech::add` (e.g. from a pre-fetched `ECHConfig`), and ECH
+encoding still works even when automatic DNS lookup is disabled.
 
 ---
 

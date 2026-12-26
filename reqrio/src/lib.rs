@@ -17,7 +17,8 @@
 //! - **Browser-Compatible TLS**: Implemented with BoringSSL for feature parity with Chrome, Firefox, and Edge
 //! - **Advanced TLS Fingerprinting** (subscription): Customize via hexadecimal, Ja3, or Ja4 standards for maximum authenticity
 //! - **Strict Header Ordering**: Enforces HTTP/2.0 and HTTP/1.1 header sequences consistent with real browser requests
-//! - **Complete Protocol Support**: HTTP/1.1, HTTP/2.0, and full-duplex WebSocket with connection pooling
+//! - **Complete Protocol Support**: HTTP/1.1, HTTP/2.0, HTTP/3 over QUIC (with the `quic` feature), and full-duplex WebSocket with connection pooling
+//! - **Privacy & Post-Quantum**: ECH (Encrypted ClientHello) over HPKE, built-in DoH/DNS resolution, and ML-DSA (MLDSA44/65/87) signatures
 //!
 //! ## Architecture: Efficient Data Pipeline
 //!
@@ -212,10 +213,11 @@
 //!
 //! ## Feature Flags
 //!
-//! - `aync`: Enable async runtime with Tokio support (required for `AcReq`)
-//! - `export`: Enable C FFI bindings for cross-language integration
+//! - `async`: Enable the Tokio-based async runtime (required for `AcReq`)
+//! - `quic`: Enable HTTP/3 and QUIC transport support
 //! - `serde`: Enable serde serialization/deserialization support
-//! - `log`: Enable internal debug logging (requires Rust nightly)
+//! - `log`: Enable internal debug logging
+//! - `staticlink`: Link the underlying TLS/crypto library statically
 //!
 //! ## Security Considerations
 //!
@@ -230,18 +232,11 @@
 //! For advanced TLS scenarios like mTLS or custom certificate chains:
 //!
 //! ```rust,no_run
+//! # use std::sync::Arc;
 //! # use reqrio::*;
-//! let mut req = ScReq::new();
-//!
-//! // Load client certificate and key
-//! let certs = Certificate::from_pem_file("client.pem")?;
-//! let key = RsaKey::from_pri_pem_file("client.key")?;
-//!
-//! // Add custom CA certificates
-//! let ca_certs = Certificate::from_pem_file("ca-bundle.pem")?;
-//!
-//! // Set them in the request engine
-//! // req.with_certs(certs).with_key(key).with_ca_certs(ca_certs);
+//! // Load the CA bundle, client certificate chain and client private key in one step
+//! let auth = Arc::new(CertAuth::from_pem_file("ca-bundle.pem", "client.pem", "client.key")?);
+//! let mut req = ScReq::new().with_client_auth(auth);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
@@ -253,6 +248,18 @@
 //! // let proxy = Proxy::http("http://proxy.example.com:8080")?;
 //! // let mut req = ScReq::new().with_proxy(proxy);
 //! ```
+//!
+//! ### Privacy: ECH (Encrypted ClientHello)
+//! Enable ECH to hide the requested SNI from on-path observers. With ECH enabled, reqrio resolves and
+//! caches the target domain's ECH configuration over HTTPS DNS automatically:
+//!
+//! ```rust,no_run
+//! # use reqrio::*;
+//! let mut req = ScReq::new().with_ech(true);
+//! ```
+//!
+//! A configuration can also be registered manually with `ech::add`, and ECH encoding can still be
+//! performed even when the automatic DNS lookup is disabled.
 //!
 //! ## Ecosystem Integration
 //!
