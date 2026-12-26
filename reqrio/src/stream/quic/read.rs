@@ -16,7 +16,7 @@ pub struct QUICPacketRead<'a, S> {
     pub(crate) stream: &'a mut QUICStream<S>,
     pub(crate) read_at: Instant,
     #[cfg(feature = "async")]
-    pub(crate) read_timeout: Pin<Box<tokio::time::Sleep>>,
+    pub(crate) read_timeout: Option<Pin<Box<tokio::time::Sleep>>>,
 }
 
 impl<'a> QUICPacketRead<'a, std::net::UdpSocket> {
@@ -101,6 +101,9 @@ impl<'a> Future for QUICPacketRead<'a, tokio::net::UdpSocket> {
     type Output = HlsResult<Range<usize>>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let reader = self.get_mut();
+        if reader.read_timeout.is_none() {
+            reader.read_timeout = Some(Box::pin(tokio::time::sleep(reader.stream.detect_time.loss_delay)));
+        }
         if reader.send_lost_packet(cx)?.is_pending() { return Poll::Pending; }
         if reader.stream.packet_offsets.is_empty() { reader.stream.udp_read_buffer.reset(); }
         let pos = reader.stream.packet_offsets.iter().position(|&(typ, _)| typ <= reader.stream.current);
@@ -114,11 +117,15 @@ impl<'a> Future for QUICPacketRead<'a, tokio::net::UdpSocket> {
                         if reader.read_at.elapsed() > reader.stream.detect_time.timeout.read() {
                             return Poll::Ready(Err(TimeError::ReadTimeout.into()));
                         }
-                        if reader.read_timeout.as_mut().poll(cx).is_ready() {
-                            reader.read_timeout = Box::pin(tokio::time::sleep(reader.stream.detect_time.loss_delay));
+                        if let Some(timeout) = reader.read_timeout.as_mut() && timeout.as_mut().poll(cx).is_ready() {
+                            let mut read_timeout = Box::pin(tokio::time::sleep(reader.stream.detect_time.loss_delay));
+                            reader.stream.check_packet_lost(reader.stream.conn.seq);
+                            let ret = read_timeout.as_mut().poll(cx);
+                            reader.read_timeout = Some(read_timeout);
+                            debug_assert!(ret.is_pending());
+                            if reader.send_lost_packet(cx)?.is_pending() { return Poll::Pending; }
+                            return Poll::Pending;
                         }
-                        reader.stream.check_packet_lost(reader.stream.conn.seq);
-                        if reader.send_lost_packet(cx)?.is_pending() { return Poll::Pending; }
                         return Poll::Pending;
                     }
                     Poll::Ready(_) => {

@@ -76,7 +76,7 @@
 //! let mut res = reqrio::get("https://www.baidu.com".params(params), None).unwrap();
 //!
 //! // Access response headers
-//! let header = res.header();
+//! let header = &res.header;
 //!
 //! // Parse as JSON
 //! let json = res.json().unwrap();

@@ -171,7 +171,7 @@ impl<S> QUICStream<S> {
     pub fn read_next_packet(&mut self) -> QUICPacketRead<'_, S> {
         QUICPacketRead {
             #[cfg(feature = "async")]
-            read_timeout: Box::pin(tokio::time::sleep(self.detect_time.loss_delay)),
+            read_timeout: None,
             stream: self,
             read_at: Instant::now(),
 
