@@ -72,33 +72,33 @@ TLS supports TLS 1.2 and TLS 1.3.
 
 ## ✅ Capability Comparison (HTTP Client Libraries)
 
-| Capability / Feature           | reqrio           | requests          | request-go           | curl_cffi   | geektls | netty       |
-|--------------------------------|------------------|-------------------|----------------------|-------------|---------|-------------|
-| HTTP/1                         | ✅               | ✅                | ✅                   | ✅          | ✅      | ✅          |
-| HTTP/2                         | ✅               | ❌                | ✅                   | ✅          | ✅      | ✅          |
-| HTTP/3 / QUIC                  | ⚠️(quic feature) | ❌                | ❌                   | ⚠️(limited) | ✅      | ✅          |
-| HTTPS / TLS                    | ✅               | ✅                | ✅                   | ✅          | ✅      | ✅          |
-| Automatic Cookie Management    | ✅               | ✅                | ✅                   | ✅          | ✅      | ❌          |
-| Proxy Support                  | ✅               | ✅                | ✅                   | ✅          | ✅      | ✅          |
-| IP + Domain Mode               | ✅               | ⚠️(DNS)           | ⚠️(adaptation layer) | ✅          | ✅      | ❌          |
-| Redirect Control               | ✅               | ✅                | ✅                   | ✅          | ✅      | ❌          |
-| Custom Headers                 | ✅               | ✅                | ✅                   | ✅          | ✅      | ✅          |
-| Header Order Control           | ✅               | ❌                | ✅                   | ✅          | ✅      | ⚠️(limited) |
-| Connection Reuse (Keep-Alive)  | ✅               | ✅                | ✅                   | ✅          | ✅      | ✅          |
-| Streaming Requests / Responses | ✅               | ✅                | ✅                   | ✅          | ✅      | ✅          |
-| Ultra-low Latency Optimization | ✅               | ❌                | ❌                   | ⚠️(limited) | ✅      | ✅          |
-| High Concurrency Support       | ✅               | ⚠️(limited)       | ✅                   | ⚠️(limited) | ✅      | ✅          |
-| HTTP/2 Fingerprinting          | ✅               | ❌                | ✅                   | ⚠️(limited) | ✅      | ❌          |
-| HTTP/3 Fingerprinting          | ✅               | ❌                | ❌                   | ❌          | ✅      | ⚠️(limited) |
-| TLCP                           | ✅               | ❌                | ❌                   | ❌          | ❌      | ⚠️(limited) |
-| TLS Version Control            | ✅               | ⚠️(min/max)       | ✅                   | ⚠️(limited) | ✅      | ❌          |
-| Session Key Export             | ✅               | ⚠️(configuration) | ⚠️(configuration)    | ✅          | ✅      | ❌          |
-| Timeout Control                | ✅               | ✅                | ✅                   | ✅          | ✅      | ✅          |
-| File Upload and Download       | ✅               | ✅                | ✅                   | ✅          | ✅      | ✅          |
-| Multi-language Support         | ✅               | ❌                | ✅                   | ✅          | ✅      | ❌          |
-| TLS Session Resumption         | ⚠️(TLS1.2)       | ⚠️(limited)       | ⚠️(limited)          | ⚠️(limited) | ✅      | ⚠️(limited) |
-| mTLS (HTTP, client cert)       | ✅               | ✅                | ✅                   | ✅          | ✅      | ✅          |
-| UA / TLS Coordination          | ✅               | ❌                | ✅                   | ❌          | ✅      | ❌          |
+| Capability / Feature           | reqrio | requests          | request-go           | curl_cffi   | geektls | netty       |
+|--------------------------------|--------|-------------------|----------------------|-------------|---------|-------------|
+| HTTP/1                         | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
+| HTTP/2                         | ✅     | ❌                | ✅                   | ✅          | ✅      | ✅          |
+| HTTP/3 / QUIC                  | ✅     | ❌                | ❌                   | ⚠️(limited) | ✅      | ✅          |
+| HTTPS / TLS                    | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
+| Automatic Cookie Management    | ✅     | ✅                | ✅                   | ✅          | ✅      | ❌          |
+| Proxy Support                  | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
+| IP + Domain Mode               | ✅     | ⚠️(DNS)           | ⚠️(adaptation layer) | ✅          | ✅      | ❌          |
+| Redirect Control               | ✅     | ✅                | ✅                   | ✅          | ✅      | ❌          |
+| Custom Headers                 | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
+| Header Order Control           | ✅     | ❌                | ✅                   | ✅          | ✅      | ⚠️(limited) |
+| Connection Reuse (Keep-Alive)  | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
+| Streaming Requests / Responses | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
+| Ultra-low Latency Optimization | ✅     | ❌                | ❌                   | ⚠️(limited) | ✅      | ✅          |
+| High Concurrency Support       | ✅     | ⚠️(limited)       | ✅                   | ⚠️(limited) | ✅      | ✅          |
+| HTTP/2 Fingerprinting          | ✅     | ❌                | ✅                   | ⚠️(limited) | ✅      | ❌          |
+| HTTP/3 Fingerprinting          | ✅     | ❌                | ❌                   | ❌          | ✅      | ⚠️(limited) |
+| TLCP                           | ✅     | ❌                | ❌                   | ❌          | ❌      | ⚠️(limited) |
+| TLS Version Control            | ✅     | ⚠️(min/max)       | ✅                   | ⚠️(limited) | ✅      | ❌          |
+| Session Key Export             | ✅     | ⚠️(configuration) | ⚠️(configuration)    | ✅          | ✅      | ❌          |
+| Timeout Control                | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
+| File Upload and Download       | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
+| Multi-language Support         | ✅     | ❌                | ✅                   | ✅          | ✅      | ❌          |
+| TLS Session Resumption         | ✅     | ⚠️(limited)       | ⚠️(limited)          | ⚠️(limited) | ✅      | ⚠️(limited) |
+| mTLS (HTTP, client cert)       | ✅     | ✅                | ✅                   | ✅          | ✅      | ✅          |
+| UA / TLS Coordination          | ✅     | ❌                | ✅                   | ❌          | ✅      | ❌          |
 
 * The `geektls` project is entirely AI-generated, and the conclusions are for reference only
 
@@ -106,32 +106,32 @@ TLS supports TLS 1.2 and TLS 1.3.
 
 ## 🔐 TLS / fingerprint capability
 
-| Capability / Feature                  | reqrio       | requests          | request-go        | uTLS         | curl_cffi   | geektls           | netty       |
-|---------------------------------------|--------------|-------------------|-------------------|--------------|-------------|-------------------|-------------|
-| Fully Controllable ClientHello        | ✅           | ❌                | ✅                | ⚠️(limited)  | ❌          | ✅                | ❌          |
-| Import Raw ClientHello Bytes          | ✅           | ❌                | ✅                | ⚠️(template) | ❌          | ✅                | ❌          |
-| JA3 / JA4 Construction                | ✅           | ❌                | ✅                | ⚠️(template) | ⚠️(limited) | ✅                | ❌          |
-| JA3 / JA4 Calculation                 | ❌           | ❌                | ❌                | ❌           | ⚠️(limited) | ✅                | ❌          |
-| Cipher Suites Ordering Control        | ✅           | ❌                | ✅                | ⚠️(template) | ⚠️(limited) | ✅                | ❌          |
-| Extension Ordering Control            | ✅           | ❌                | ✅                | ⚠️(template) | ⚠️(limited) | ✅                | ❌          |
-| Fine-grained TLS 1.2 / 1.3 Control    | ✅           | ⚠️(min/max)       | ✅                | ⚠️(limited)  | ⚠️(limited) | ✅                | ❌          |
-| TLS Version Control                   | ✅           | ⚠️(min/max)       | ✅                | ✅           | ⚠️(limited) | ✅                | ❌          |
-| ALPN Control                          | ✅           | ⚠️(limited)       | ✅                | ✅           | ⚠️(limited) | ✅                | ✅          |
-| SNI + IP + Domain Mode                | ✅           | ⚠️(customized)    | ✅                | ✅           | ✅          | ✅                | ✅          |
-| TLS Fingerprint Randomization         | ✅           | ❌                | ✅                | ❌           | ❌          | ✅                | ❌          |
-| Custom TLS Fingerprint                | ✅           | ❌                | ✅                | ⚠️(template) | ❌          | ✅                | ❌          |
-| Browser-level TLS Simulation          | ✅           | ❌                | ✅                | ⚠️(limited)  | ✅          | ✅                | ❌          |
-| Built-in Browser Fingerprint Library  | ✅           | ❌                | ✅                | ⚠️(template) | ✅          | ✅                | ❌          |
-| Session Ticket Orchestration          | ✅           | ❌                | ⚠️(limited)       | ❌           | ❌          | ✅                | ❌          |
-| HRR (HelloRetryRequest)               | ✅           | ❌                | ❌                | ❌           | ❌          | ✅                | ❌          |
-| Certificate Compression (Brotli)      | ✅           | ❌                | ✅                | ❌           | ⚠️(limited) | ✅                | ❌          |
-| mTLS Mutual Authentication            | ✅           | ✅                | ✅                | ✅           | ✅          | ✅                | ✅          |
-| Custom CA / certificate verify switch | ✅           | ✅                | ✅                | ✅           | ✅          | ✅                | ✅          |
-| TLS Session Resumption                | ⚠️(TLS1.2)   | ⚠️(limited)       | ⚠️(limited)       | ⚠️(limited)  | ⚠️(limited) | ✅                | ⚠️(limited) |
-| TLS 1.3 PSK / 0-RTT                   | ❌           | ❌                | ❌                | ❌           | ❌          | ⚠️(need improved) | ❌          |
-| SSLKEYLOGFILE Export                  | ✅           | ⚠️(configuration) | ⚠️(configuration) | ✅           | ✅          | ✅                | ❌          |
-| ECH (Not Open)                        | ⚠️(not open) | ❌                | ❌                | ❌           | ❌          | ✅                | ❌          |
-| TLCP / SM                             | ✅           | ❌                | ❌                | ❌           | ❌          | ❌                | ❌          |
+| Capability / Feature                  | reqrio | requests          | request-go        | uTLS         | curl_cffi   | geektls           | netty       |
+|---------------------------------------|--------|-------------------|-------------------|--------------|-------------|-------------------|-------------|
+| Fully Controllable ClientHello        | ✅     | ❌                | ✅                | ⚠️(limited)  | ❌          | ✅                | ❌          |
+| Import Raw ClientHello Bytes          | ✅     | ❌                | ✅                | ⚠️(template) | ❌          | ✅                | ❌          |
+| JA3 / JA4 Construction                | ✅     | ❌                | ✅                | ⚠️(template) | ⚠️(limited) | ✅                | ❌          |
+| JA3 / JA4 Calculation                 | ❌     | ❌                | ❌                | ❌           | ⚠️(limited) | ✅                | ❌          |
+| Cipher Suites Ordering Control        | ✅     | ❌                | ✅                | ⚠️(template) | ⚠️(limited) | ✅                | ❌          |
+| Extension Ordering Control            | ✅     | ❌                | ✅                | ⚠️(template) | ⚠️(limited) | ✅                | ❌          |
+| Fine-grained TLS 1.2 / 1.3 Control    | ✅     | ⚠️(min/max)       | ✅                | ⚠️(limited)  | ⚠️(limited) | ✅                | ❌          |
+| TLS Version Control                   | ✅     | ⚠️(min/max)       | ✅                | ✅           | ⚠️(limited) | ✅                | ❌          |
+| ALPN Control                          | ✅     | ⚠️(limited)       | ✅                | ✅           | ⚠️(limited) | ✅                | ✅          |
+| SNI + IP + Domain Mode                | ✅     | ⚠️(customized)    | ✅                | ✅           | ✅          | ✅                | ✅          |
+| TLS Fingerprint Randomization         | ✅     | ❌                | ✅                | ❌           | ❌          | ✅                | ❌          |
+| Custom TLS Fingerprint                | ✅     | ❌                | ✅                | ⚠️(template) | ❌          | ✅                | ❌          |
+| Browser-level TLS Simulation          | ✅     | ❌                | ✅                | ⚠️(limited)  | ✅          | ✅                | ❌          |
+| Built-in Browser Fingerprint Library  | ✅     | ❌                | ✅                | ⚠️(template) | ✅          | ✅                | ❌          |
+| Session Ticket Orchestration          | ✅     | ❌                | ⚠️(limited)       | ❌           | ❌          | ✅                | ❌          |
+| HRR (HelloRetryRequest)               | ✅     | ❌                | ❌                | ❌           | ❌          | ✅                | ❌          |
+| Certificate Compression (Brotli)      | ✅     | ❌                | ✅                | ❌           | ⚠️(limited) | ✅                | ❌          |
+| mTLS Mutual Authentication            | ✅     | ✅                | ✅                | ✅           | ✅          | ✅                | ✅          |
+| Custom CA / certificate verify switch | ✅     | ✅                | ✅                | ✅           | ✅          | ✅                | ✅          |
+| TLS Session Resumption                | ✅     | ⚠️(limited)       | ⚠️(limited)       | ⚠️(limited)  | ⚠️(limited) | ✅                | ⚠️(limited) |
+| TLS 1.3 PSK / 0-RTT                   | ✅     | ❌                | ❌                | ❌           | ❌          | ⚠️(need improved) | ❌          |
+| SSLKEYLOGFILE Export                  | ✅     | ⚠️(configuration) | ⚠️(configuration) | ✅           | ✅          | ✅                | ❌          |
+| ECH                                   | ✅     | ❌                | ❌                | ❌           | ❌          | ✅                | ❌          |
+| TLCP / SM                             | ✅     | ❌                | ❌                | ❌           | ❌          | ❌                | ❌          |
 
 * The `geektls` project is entirely AI-generated, and the conclusions are for reference only
 
@@ -188,14 +188,15 @@ reqrio adopts a layered network stack design:
 
 ## Multilingual binding
 
-| Language | Type   | Status | Doc                                                                                                  |
-|----------|--------|--------|------------------------------------------------------------------------------------------------------|
-| Rust     | Native | ✅     | [docs.rs](https://docs.rs/reqrio/latest/reqrio/)                                                     |
-| Python   | FFI    | ✅     | [pypi](https://pypi.org/project/reqrio/)                                                             |
-| Java     | JNI    | ✅     | [Maven](https://javadoc.io/doc/io.github.xllgl2017/reqrio/latest/org/xllgl2017/package-summary.html) |
-| Node.js  | FFI    | ✅     | [Node.js](https://www.npmjs.com/package/reqrio)                                                      |
-| Go       | CGO    | ✅     |                                                                                                      |
-| Qt/C++   | FFI    | ✅     |                                                                                                      |
+| Language | Type     | Status | Doc                                                                                                  |
+|----------|----------|--------|------------------------------------------------------------------------------------------------------|
+| -        | Official | ✅     | [link](https://www.reqrio.com/docs.html)                                                             |
+| Rust     | Native   | ✅     | [docs.rs](❌)                                                                                        |
+| Python   | FFI      | ✅     | [pypi](https://pypi.org/project/reqrio/)                                                             |
+| Java     | JNI      | ✅     | [Maven](https://javadoc.io/doc/io.github.xllgl2017/reqrio/latest/org/xllgl2017/package-summary.html) |
+| Node.js  | FFI      | ✅     | [Node.js](https://www.npmjs.com/package/reqrio)                                                      |
+| Go       | CGO      | ✅     |                                                                                                      |
+| Qt/C++   | FFI      | ✅     |                                                                                                      |
 
 ## Roadmap
 
