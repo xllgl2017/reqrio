@@ -16,26 +16,36 @@ struct FileHash {
     bcz: &'static str,
 }
 
-const FILE_HASHES: [FileHash; 4] = [
+const FILE_HASHES: [FileHash; 6] = [
+    FileHash {
+        target: "i686-windows-msvc",
+        bcz: "97d9e47d12c5537f0661d272ea5cc843620a073fa742f39d88896a9e6ec565ba",
+        dy_bcz: "6af70f85d687115e074e9130d802bda31ae97e8f6ed529f840bf05a541e6d9bc",
+    },
     FileHash {
         target: "x86_64-windows-msvc",
-        bcz: "6768172773a962ec9b64b4a00280e488a0fd16675acd7e3c40bc1fc6e0752fb4",
-        dy_bcz: "817db2655df7072cb608a54555a8e0388a55a305a58f6ec5861c24c1931c3a8e",
+        bcz: "e55a9a16b0a5f5793daada8158a109e417b5f060d4fcdd16ecf24b9d0b1b9b15",
+        dy_bcz: "beabead4b3a14e1a0c5a46ee1d1896ceca3b44b3e7d981eb68d5e1ef85bb6ce8",
     },
     FileHash {
         target: "x86_64-windows-gnu",
-        bcz: "9849cfb6d3d611208d44aff73f33580ff73faf4fa25e19d017308495d3d6de02",
-        dy_bcz: "8133701fc9cc415bef3f37bbb0025092e6fc19bc6cd0e9a157088c31fd44d9b6",
+        bcz: "e488264b895272ab23af61d7928aaf441a783792a1bb74374ecff6fd17e559ed",
+        dy_bcz: "777530b1b5941ffc58b4353f555337071de779affb50c7e3f4e961d480fdac36",
     },
     FileHash {
         target: "x86_64-linux-gnu",
-        bcz: "6349275cd172b619fb11bfc016b0f34d5ca3b38749b91f0606aaa9a9d6206a10",
-        dy_bcz: "045ba2b24a2bd802e19286a06fd3f3428449e9b2042e157379b9516fa6950267",
+        bcz: "b103b13eb0f52a4a4e4a8e036cafebe81d9398372eae62ae4b808bb4fa49a2aa",
+        dy_bcz: "6509fb09774f983ec20a85363fb539b768840edf732eca79fa6f995100d953b3",
     },
     FileHash {
         target: "aarch64-macos-",
-        bcz: "01c4b7ca7a13f1ed57f528e909ccfc32f5eb550f2fe510a59ad68682fae2acb7",
-        dy_bcz: "6689747640b6c736ac30b245c05e5cd04435f1c3627d544991ff3b11d2c64e23",
+        bcz: "640d6694d4d67bdb76d034a1eccf5f55fef94376aec4e02762a787a3ce13d48f",
+        dy_bcz: "3aa75cc5ba162416316ce8460a8c209fae4147e01844e1195ea29cdcc8d5a785",
+    },
+    FileHash {
+        target: "aarch64-linux-android",
+        bcz: "e0d544f00d6ed9908a0775e11e6f7d8230794bc672b4f218fee6203b02312910",
+        dy_bcz: "f06ee7eda91f4724348c04488727e851680c5f5fc81f1eff5e3e5d97b9139382",
     }
 ];
 
@@ -120,11 +130,11 @@ impl TkStream {
                 drop(f);
                 if !self.file_cmp(path.as_path(), target, &filename).unwrap() { return Err("File Hash not correct".into()); }
                 if !cfg!(feature = "static_link") {
-                    if dep_path.parent().map(|x|x.exists()).unwrap_or(false) {
+                    if dep_path.parent().map(|x| x.exists()).unwrap_or(false) {
                         fs::copy(&path, dep_path).unwrap();
                     }
                     fs::copy(&path, t_path).unwrap();
-                    if exa_path.parent().map(|x|x.exists()).unwrap_or(false) {
+                    if exa_path.parent().map(|x| x.exists()).unwrap_or(false) {
                         fs::copy(&path, exa_path).unwrap();
                     }
                 }

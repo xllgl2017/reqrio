@@ -91,7 +91,7 @@ impl QUICConnection {
         match send {
             true => {
                 if self.send_current == key_type { return Ok(()); }
-                println!("{:?}>>{:?}; suite={:?}", self.send_current, typ, suite);
+                // println!("{:?}>>{:?}; suite={:?}", self.send_current, typ, suite);
                 self.send_sample = Cipher::new(self.get_cipher(suite.aead()));
                 let rhk = self.conn.transcript.derived.key_block().send_hp_key(key_type, self.conn.server);
                 self.send_sample.set_secret_key(rhk, None);
@@ -102,7 +102,7 @@ impl QUICConnection {
             }
             false => {
                 if self.recv_current == key_type { return Ok(()); }
-                println!("{:?}>>{:?}; suite={:?}", self.recv_current, typ, suite);
+                // println!("{:?}>>{:?}; suite={:?}", self.recv_current, typ, suite);
                 self.recv_sample = Cipher::new(self.get_cipher(suite.aead()));
                 let rhk = self.conn.transcript.derived.key_block().recv_hp_key(key_type, self.conn.server);
                 self.recv_sample.set_secret_key(rhk, None);

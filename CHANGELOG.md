@@ -130,19 +130,21 @@ reqrio = { version = "0.4.0", features = ["quic"] }
 ```rust
 use reqrio::*;
 
-let mut req = ScReq::new().connect("https://example.com") ?;
-let sid1 = req.send(Method::GET, "https://example.com/1", Body::none()) ?;
-let sid2 = req.send(Method::GET, "https://example.com/2", Body::none()) ?;
-let sid3 = req.send(Method::GET, "https://example.com/3", Body::none()) ?;
-let sid4 = req.send(Method::GET, "https://example.com/4", Body::none()) ?;
-let sid5 = req.send(Method::GET, "https://example.com/5", Body::none()) ?;
-let sid6 = req.send(Method::GET, "https://example.com/6", Body::none()) ?;
-let sid7 = req.send(Method::GET, "https://example.com/7", Body::none()) ?;
+fn main(){
+  let mut req = ScReq::new().connect("https://example.com") ?;
+  let sid1 = req.send(Method::GET, "https://example.com/1", Body::none())?;
+  let sid2 = req.send(Method::GET, "https://example.com/2", Body::none())?;
+  let sid3 = req.send(Method::GET, "https://example.com/3", Body::none())?;
+  let sid4 = req.send(Method::GET, "https://example.com/4", Body::none())?;
+  let sid5 = req.send(Method::GET, "https://example.com/5", Body::none())?;
+  let sid6 = req.send(Method::GET, "https://example.com/6", Body::none())?;
+  let sid7 = req.send(Method::GET, "https://example.com/7", Body::none())?;
 
-let resp1 = req.recv(sid1) ?;
-let resp7 = req.recv(sid7) ?;
-let resp2 = req.recv(sid2) ?;
-println!("{} {}", resp1.header().status(), resp7.header().status());
+  let resp1 = req.recv(sid1)?;
+  let resp7 = req.recv(sid7)?;
+  let resp2 = req.recv(sid2)?;
+  println!("{} {}", resp1.header().status(), resp7.header().status());
+}
 ```
 
 ### 🧩 Multiple built-in fingerprints

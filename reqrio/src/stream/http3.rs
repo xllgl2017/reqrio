@@ -240,7 +240,6 @@ impl HTTP3Stream<std::net::UdpSocket> {
                     Err(HlsError::Rls(RlsError::Buffer(BufferError::IndexOutBound { .. }))) => break,
                     Err(e) => return Err(e)
                 };
-                println!("{:?}", frame);
                 match (frame.frame_type(), frame.payload()) {
                     (H3FrameType::Header, H3Payload::Bytes(buf)) => {
                         println!("hdr={:?}", recv.responses.get(sid).is_some());

@@ -2,7 +2,7 @@ use super::{DNSClass, DNSValue, DnsType, Domain};
 use crate::Reader;
 use reqtls::BufferError;
 
-#[derive(Debug)]
+#[cfg_attr(debug_assertions, derive(Debug))]
 #[allow(dead_code)]
 pub struct Authoritative<'a> {
     name: Domain<'a>,

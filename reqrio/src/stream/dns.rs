@@ -238,7 +238,6 @@ impl<S> DNSStream<S> {
     fn explain_packet(&self, len: usize, host: &str) -> io::Result<DNSCache> {
         let dns = DNS::from_bytes(&self.read_buf[..len])?;
         let answers = dns.into_answers();
-        println!("{:#?}", answers);
         let mut cache = DNSCache::new_addrs(Vec::with_capacity(5));
         cache.time = Time::now_secs();
         for answer in answers {

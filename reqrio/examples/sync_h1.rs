@@ -59,7 +59,8 @@ pub fn build_finger(
 fn main() {
     #[cfg(feature = "log")]
     test_log();
-    // let fingerprint = Fingerprint::from_idx(0, AUTH.as_str(), false).unwrap();
+    let fingerprint = Fingerprint::from_idx(10, "sk-a/Q+3OyfZe+PQ5Yi7qe8MjDYeKoCn5Hnh4hQoE5l3CPDMyab3FRCbFhQde649487Owht", None, false).unwrap();
+    println!("{:?}", fingerprint.browser_finger());
     // let fingerprint = Fingerprint::from_builtin("win-x64-chrome-152-h3", TOKEN.as_str(), false).unwrap();
     // return;
     // let url = "http://route.xiongmaodaili.com/xiongmao-web/sdApi/sdl?secret=c7dd71a2b921854eac0d15bb0b170178&orderNo=SDL20261108174614xftk036u&count=1&isTxt=1&proxyType=2&noTime=0&removal=0&provinceIds=&cityIds=&returnAccount=1";

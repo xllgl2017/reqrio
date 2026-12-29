@@ -11,6 +11,7 @@ use std::fmt::Debug;
 use std::ops::Deref;
 use std::os::raw::{c_char, c_int, c_void};
 use std::ptr::{null, null_mut};
+use std::slice;
 use std::sync::Arc;
 
 #[repr(C)]
@@ -84,6 +85,7 @@ unsafe extern "C" {
     fn Finger_free(finger: *mut Finger);
     fn Finger_get_builtin(name: *const u8, name_len: usize, finger: *mut Finger) -> c_int;
     fn Finger_get(idx: usize, auth: *const u8, path: *const c_char, finger: *mut Finger) -> c_int;
+    fn Finger_get_browser(finger: *const Finger, len: *mut usize) -> *const u8;
 }
 
 #[cfg_attr(debug_assertions, derive(Debug))]
@@ -413,7 +415,7 @@ c_struct_free!(Finger, Finger_free);
 pub struct Finger {
     pub hdr_count: u8,
     pub hdr: *mut c_void,
-    pub _rsv: [u8; 88],
+    pub _rsv: [u8; 104],
 }
 
 impl Finger {
@@ -421,7 +423,7 @@ impl Finger {
         let mut finger = Finger {
             hdr_count: 0,
             hdr: null_mut(),
-            _rsv: [0; 88],
+            _rsv: [0; 104],
         };
         unsafe { Finger_get(idx, auth.as_ptr(), path.as_ptr(), &mut finger) }.checked()?;
         if finger.hdr.is_null() { return Err("finger error".into()); }
@@ -438,10 +440,19 @@ impl Finger {
         let mut finger = Finger {
             hdr_count: 0,
             hdr: null_mut(),
-            _rsv: [0; 88],
+            _rsv: [0; 104],
         };
         unsafe { Finger_get_builtin(name.as_ptr(), name.len(), &mut finger) }.checked()?;
         Ok(finger)
+    }
+
+    pub fn browser_finger(&self) -> &[u8] {
+        let mut len = 0;
+        unsafe {
+            let ptr = Finger_get_browser(self, &mut len);
+            if ptr.is_null() { return &[]; }
+            slice::from_raw_parts(ptr, len)
+        }
     }
 }
 

@@ -1,5 +1,7 @@
+#[cfg(debug_assertions)]
 use std::fmt::Debug;
 use reqtls::{BufferError, Reader, Writer};
+#[cfg(debug_assertions)]
 use crate::hex;
 use super::{DNSClass, Domain, DNSValue, DnsType};
 
@@ -77,7 +79,7 @@ impl<'a> Debug for AddOption<'a> {
     }
 }
 
-#[derive(Debug)]
+#[cfg_attr(debug_assertions, derive(Debug))]
 pub struct Additional<'a> {
     name: Domain<'a>,
     typ: DnsType,

@@ -55,7 +55,7 @@ impl Debug for SvcType {
     }
 }
 
-#[derive(Debug)]
+#[cfg_attr(debug_assertions,derive(Debug))]
 #[allow(dead_code)]
 pub struct SvcParam<'a> {
     typ: SvcType,
@@ -87,6 +87,7 @@ impl<'a> SvcParam<'a> {
 #[derive(Copy, Clone, PartialEq)]
 struct ReplyCode(u8);
 
+#[allow(dead_code)]
 impl ReplyCode {
     const NO_ERROR: ReplyCode = ReplyCode::new(0);
     const NO_SUCH_NAME: ReplyCode = ReplyCode::new(3);
@@ -95,7 +96,7 @@ impl ReplyCode {
         ReplyCode(val)
     }
 
-    const fn spec(&self) -> &str {
+    pub const fn spec(&self) -> &str {
         match *self {
             ReplyCode::NO_ERROR => "NoError",
             ReplyCode::NO_SUCH_NAME => "NoSuchName",
@@ -112,7 +113,7 @@ impl Debug for ReplyCode {
 }
 
 
-#[derive(Debug)]
+#[cfg_attr(debug_assertions,derive(Debug))]
 struct DNSFlag {
     resp: bool,
     opcode: u8,
@@ -183,7 +184,7 @@ impl Debug for DNSClass {
 }
 
 
-#[derive(Debug)]
+#[cfg_attr(debug_assertions,derive(Debug))]
 #[allow(dead_code)]
 pub struct DNS<'a> {
     //transaction ID

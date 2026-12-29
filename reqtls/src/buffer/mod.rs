@@ -9,6 +9,7 @@ pub use encode::CipherEncodeBuffer;
 pub use error::BufferError;
 pub use reader::Reader;
 use std::cmp::max;
+#[cfg(debug_assertions)]
 use std::fmt::{Debug, Formatter};
 use std::ops::Range;
 use std::os::raw::{c_int};

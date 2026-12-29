@@ -1,8 +1,9 @@
 use super::{DNSClass, DnsType, Domain};
+#[cfg(debug_assertions)]
 use std::fmt::Debug;
 use reqtls::{BufferError, Reader, Writer};
 
-#[derive(Debug)]
+#[cfg_attr(debug_assertions, derive(Debug))]
 pub struct DNSQuery<'a> {
     name: Domain<'a>,
     typ: DnsType,

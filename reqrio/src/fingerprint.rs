@@ -177,6 +177,11 @@ impl Fingerprint {
             sec_full,
         }
     }
+    
+    #[inline]
+    pub fn browser_finger(&self) -> &[u8] {
+        self.adv.as_ref().map(|x| x.browser_finger()).unwrap_or_default()
+    }
 
 
     /// Create a custom TLS fingerprint from explicit protocol versions.

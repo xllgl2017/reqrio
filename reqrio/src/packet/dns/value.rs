@@ -2,12 +2,14 @@ use super::SvcParam;
 use super::add::AddOption;
 use super::domain::Domain;
 use reqtls::{BufferError, Reader, Writer};
+#[cfg(debug_assertions)]
 use std::fmt::Debug;
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 #[derive(Copy, Clone, PartialEq)]
 pub struct DnsType(u16);
 
+#[allow(dead_code)]
 impl DnsType {
     ///Host Address
     pub const A: DnsType = DnsType::new(0x0001);
