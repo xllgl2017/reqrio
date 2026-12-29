@@ -27,8 +27,8 @@ impl HTTP2Stream {
         HTTP2Stream {
             #[cfg(feature = "async")]
             timeout: stream.timeout().clone(),
-            encoder: HPackEncode::new(65536),
-            decoder: HPackDecode::new(65536),
+            encoder: HPackEncode::new(4096),
+            decoder: HPackDecode::new(4096),
             sid: 1,
             stream,
             read_buffer: buffer,
@@ -323,7 +323,7 @@ mod tests {
         encoder.encode_one(":authority", "api.test.example.com:8222", &mut raw).unwrap();
         encoder.encode_one(":scheme", "https", &mut raw).unwrap();
         encoder.encode_one(":path", "/web/user/uias_login.do?appCode=hbzwfw&gotoUrl=http%3A%2F%2Fzwfw.hubei.gov.cn%2Fwebview%2Fgrkj%2Fwelcome.html&p01=", &mut raw).unwrap();
-        encoder.encode_one("content-length", "0",&mut raw).unwrap();
+        encoder.encode_one("content-length", "0", &mut raw).unwrap();
         encoder.encode_one("cache-control", "no-cache", &mut raw).unwrap();
         encoder.encode_one("sec-ch-ua", "\"Not_A Brand\";v=\"8\", \"Chromium\";v=\"120\", \"Microsoft Edge\";v=\"120\"", &mut raw).unwrap();
         encoder.encode_one("sec-ch-ua-mobile", "?0", &mut raw).unwrap();

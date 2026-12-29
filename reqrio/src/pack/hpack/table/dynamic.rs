@@ -12,7 +12,7 @@ pub struct DynamicTable {
 
 impl Default for DynamicTable {
     fn default() -> Self {
-        DynamicTable::new_size(4096)
+        DynamicTable::new_size(65536)
     }
 }
 
