@@ -19,60 +19,6 @@ env:
 
 jobs:
   # ----------------------------------------------------------------------------
-  # 发布前检查：Linux + Windows 上跑测试与 FFI 测试，任一失败则中止整个发布流程
-  # ----------------------------------------------------------------------------
-  #  prerelease-check:
-  #    name: prerelease-check (${{ matrix.os }})
-  #    strategy:
-  #      fail-fast: true
-  #      matrix:
-  #        os: [ ubuntu-latest, windows-latest ]
-  #    runs-on: ${{ matrix.os }}
-  #    env:
-  #      REQRIO_TOKEN: ${{ secrets.REQRIO_TOKEN }}
-  #    steps:
-  #      - uses: actions/checkout@v4
-  #        with:
-  #          submodules: recursive
-  #      - uses: Swatinem/rust-cache@v2
-  #        with:
-  #          key: |
-  #            ${{ runner.os }}-cargo-${{ github.ref }}-${{ hashFiles('**/Cargo.lock') }}
-  #            ${{ runner.os }}-cargo-${{ github.ref }}-
-  #            ${{ runner.os }}-cargo-
-  #          cache-on-failure: true
-  #          prefix-key: |
-  #            ${{ runner.os }}-cargo-
-  #
-  #      - name: cargo test
-  #        run: |
-  #          cargo test --features aync,serde --release
-  #
-  #      - name: cargo build (export cdylib)
-  #        run: cargo build --package reqrio --release --features export
-  #
-  #      - name: Copy native lib (Linux)
-  #        if: runner.os == 'Linux'
-  #        run: cp target/release/libreqrio.so bindings/python/reqrio/
-  #
-  #      - name: Copy native lib (Windows)
-  #        if: runner.os == 'Windows'
-  #        run: copy target\release\reqrio.dll bindings\python\reqrio\
-  #
-  #      - name: Set PYTHONPATH (Linux)
-  #        if: runner.os == 'Linux'
-  #        run: echo "PYTHONPATH=${{ github.workspace }}/bindings/python" >> $GITHUB_ENV
-  #
-  #      - name: Set PYTHONPATH (Windows)
-  #        if: runner.os == 'Windows'
-  #        run: echo "PYTHONPATH=${{ github.workspace }}\bindings\python" >> $env:GITHUB_ENV
-  #
-  #      - name: Run Python FFI test
-  #        run: |
-  #          python bindings/python/tests/test_session.py
-  #          python bindings/python/tests/test_cipher.py
-
-  # ----------------------------------------------------------------------------
   # 版本号 bump：改好所有文件版本号后提交到「临时分支」ci/release-<version>，
   # 不直接推主分支；下游全部基于该临时分支构建/发布，
   # 待所有任务成功后由 finalize 合并回主分支并打 tag
@@ -300,23 +246,23 @@ jobs:
   # ----------------------------------------------------------------------------
   # Rust → crates.io
   # ----------------------------------------------------------------------------
-  publish-crate:
-    name: publish-crate (crates.io)
-    needs: bump-version
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          ref: main
-      - uses: Swatinem/rust-cache@v2
-      - name: cargo publish
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: |
-          cargo publish --package reqtls || true
-          cargo publish --package reqrio || true
-
+#  publish-crate:
+#    name: publish-crate (crates.io)
+#    needs: bump-version
+#    runs-on: ubuntu-latest
+#    steps:
+#      - uses: actions/checkout@v4
+#        with:
+#          submodules: recursive
+#          ref: main
+#      - uses: Swatinem/rust-cache@v2
+#      - name: cargo publish
+#        env:
+#          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+#        run: |
+#          cargo publish --package reqtls || true
+#          cargo publish --package reqrio || true
+#
 
   # ----------------------------------------------------------------------------
   # 收尾：所有任务成功后，下载 go 所需原生库放入 reqrio-go 并提交，
@@ -327,7 +273,7 @@ jobs:
     needs:
       - build-natives
       - github-release
-      - publish-crate
+#      - publish-crate
     # 任一任务失败或被取消则不提交；github-release 在预发行时被 skip 不算失败
     if: ${{ always() && !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
