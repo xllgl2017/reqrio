@@ -128,13 +128,12 @@ jobs:
           fi
 
       - name: Upload native lib
-        working-directory: ..
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target.artifact }}
           path: |
-            bindings/target/${{ matrix.target.outdir }}/${{ matrix.target.file }}
-            bindings/target/${{ matrix.target.outdir }}/*.lib
+            ../bindings/target/${{ matrix.target.outdir }}/${{ matrix.target.file }}
+            ../bindings/target/${{ matrix.target.outdir }}/*.lib
           if-no-files-found: error
 
   # ----------------------------------------------------------------------------
