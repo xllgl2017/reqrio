@@ -116,14 +116,15 @@ jobs:
 
       - name: cargo build (export cdylib)
         shell: bash
+        working-directory: ./bindings
         run: |
           if [ -n "${{ matrix.target.rust_target }}" ]; then
             # windows-gnu: bds.cpp 的 std::filesystem / codecvt 符号只在静态
             # libstdc++.a 里、DLL 不导出，追加静态 stdc++（排在最后解析残留引用）
             export RUSTFLAGS="-Clink-arg=-Wl,-Bstatic -Clink-arg=-lstdc++ -Clink-arg=-Wl,-Bdynamic"
-            cd bindings&&cargo build --package reqrio-bindings --release --target "${{ matrix.target.rust_target }}"
+            pwd&&cargo build --package reqrio-bindings --release --target "${{ matrix.target.rust_target }}"
           else
-            cd bindings&&cargo build --package reqrio-bindings --release
+            pwd&&cargo build --package reqrio-bindings --release
           fi
 
       - name: Upload native lib
