@@ -24,102 +24,22 @@ fn test_log() {
     set_max_level(LevelFilter::Trace);
 }
 
-pub fn build_finger(
-    suites: Vec<CipherSuite>,
-    groups: Vec<NamedCurve>,
-    sig_algs: Vec<SignatureAlgorithm>,
-    alps: Vec<ALPN>,
-    versions: Vec<Version>,
-) -> Fingerprint {
-    let tls = TlsFinger::Custom {
-        record_version: Version::TLS_1_0,
-        message_version: Version::TLS_1_2,
-        suites,
-        extensions: vec![
-            Extension::StatusRequest(StatusRequest::OCSP),
-            Extension::SupportedGroups(groups.clone()),
-            Extension::EcPointFormats(vec![EcPointFormat::UNCOMPRESSED]),
-            Extension::SignatureAlgorithms(sig_algs),
-            Extension::SignedCertificateTimestamp,
-            Extension::ExtendedMasterSecret,
-            Extension::CompressionCertificate(vec![CompressionMethod::NULL]),
-            Extension::SessionTicket,
-            Extension::SupportedVersions(versions),
-            Extension::PskKeyExchangeModes(vec![PskMode::PSK_DHE_KE]),
-            Extension::KeyShare(groups.into_iter().map(KeyEntry::new).collect()),
-            Extension::ApplicationSettings(alps.clone()),
-            Extension::ServerName(vec![ServerName::HOSTNAME]),
-            Extension::ApplicationLayerProtocolNegotiation(alps),
-            Extension::PreShareKey
-        ],
-    };
-    Fingerprint::new_tls(tls, TOKEN.as_str())
-}
-
 fn main() {
     #[cfg(feature = "log")]
     test_log();
-    let fingerprint = Fingerprint::from_idx(10, "sk-a/Q+3OyfZe+PQ5Yi7qe8MjDYeKoCn5Hnh4hQoE5l3CPDMyab3FRCbFhQde649487Owht", None, false).unwrap();
-    println!("{:?}", fingerprint.browser_finger());
-    // let fingerprint = Fingerprint::from_builtin("win-x64-chrome-152-h3", TOKEN.as_str(), false).unwrap();
-    // return;
-    // let url = "http://route.xiongmaodaili.com/xiongmao-web/sdApi/sdl?secret=c7dd71a2b921854eac0d15bb0b170178&orderNo=SDL20261108174614xftk036u&count=1&isTxt=1&proxyType=2&noTime=0&removal=0&provinceIds=&cityIds=&returnAccount=1";
-    // let line = get(url, None).unwrap().text().unwrap();
-    // let proxy = Proxy::try_from(format!(
-    //     "socks5://{}:{}@{}",
-    //     "202611061514333245",
-    //     "lcrsko8g",
-    //     "a329.zdtps.com:31166"
-    // )).unwrap();
-    // println!("{}", proxy);
+    let ja4_str = "t13d1516h2_002f,0035,009c,009d,1301,1302,1303,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0012,0017,001b,0023,002b,002d,0033,44cd,fe0d,ff01_0403,0804,0401,0503,0805,0501,0806,0601";
+    let fingerprint = Fingerprint::from_ja4(ja4_str, TOKEN.as_str()).unwrap();
+    println!("{:#?}",fingerprint.browser_finger());
 
-    // let proxy = Proxy::try_from(format!(
-    //     "socks5://{}",
-    //     "a329.zdtps.com:31166"
-    // )).unwrap();
-    // println!("{}", proxy);
-
-
-    // let ch = hex::decode("010001fc030336c13cb75e2cb58c62b77e37f8daa3bbaa6b1146d4ea92dcea6ae3cd6edac05e204f8d89e9e5f0a4b7adb37a403854dcc61f89e2c637b36ae98878ea3daf18345e0024130213031301c02cc030c02bc02fcca9cca8c024c028c023c027009f009e006b006700ff0100018f0000000e000c00000962622e636f6d2e6272000b000403000102000a00160014001d0017001e00190018010001010102010301040010000b000908687474702f312e31001600000017000000310000000d002a0028040305030603080708080809080a080b080408050806040105010601030303010302040205020602002b00050403040303002d00020101003300260024001d00204d584a5b16d4fc94d89aee57ede4dddb1d4cae2bcab820819b1f12f47462ac5c001500d5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000").unwrap();
-    // let fingerprint = Fingerprint::from_client_hello(Version::TLS_1_0, ch, TOKEN.as_str()).unwrap();
-    let fingerprint = build_finger(vec![
-        CipherSuite::TLS_AES_128_GCM_SHA256,
-        CipherSuite::TLS_AES_256_GCM_SHA384,
-        CipherSuite::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-        CipherSuite::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
-    ], vec![
-        NamedCurve::X25519,
-        NamedCurve::X25519MLKEM768,
-        NamedCurve::SecP256r1,
-        NamedCurve::SecP384r1
-    ], vec![
-        SignatureAlgorithm::MLDSA44,
-        SignatureAlgorithm::MLDSA65,
-        SignatureAlgorithm::MLDSA87,
-        SignatureAlgorithm::RSA_PKCS1_SHA1,
-        SignatureAlgorithm::RSA_PKCS1_SHA256,
-        SignatureAlgorithm::RSA_PKCS1_SHA384,
-        SignatureAlgorithm::RSA_PKCS1_SHA512,
-        SignatureAlgorithm::ECDSA_SECP256R1_SHA256,
-        SignatureAlgorithm::ECDSA_SECP384R1_SHA384,
-        SignatureAlgorithm::ECDSA_SECP521R1_SHA512,
-        SignatureAlgorithm::RSA_PSS_PSS_SHA256,
-        SignatureAlgorithm::RSA_PSS_PSS_SHA384,
-        SignatureAlgorithm::RSA_PSS_PSS_SHA512,
-        SignatureAlgorithm::RSA_PSS_RSAE_SHA256,
-        SignatureAlgorithm::RSA_PSS_RSAE_SHA384,
-        SignatureAlgorithm::RSA_PSS_RSAE_SHA512,
-    ], vec![ALPN::HTTP20, ALPN::HTTP11], vec![Version::TLS_1_2, Version::TLS_1_3],
-    );
     let mut req = ScReq::new()
-        .with_alpn(ALPN::HTTP30)
+        .with_alpn(ALPN::HTTP20)
         .with_verify(false)
         .with_timeout(Timeout::new_same(3000, 1))
         .with_key_log("2.log")
         .with_ech(false)
         .with_auto_redirect(false)
         .with_version(Version::TLS_1_2)
-        // .with_fingerprint(fingerprint)
+        .with_fingerprint(fingerprint)
         // .with_env_key_log()
         // .with_proxy(proxy)
         // .with_proxy(Proxy::try_from("http://36.150.202.148:10951").unwrap())
@@ -162,7 +82,7 @@ fn main() {
     // sleep(Duration::from_secs(5));
     // let sid2 = req.send(Method::GET, "https://cn.bing.com/?scope=web&FORM=SUPEDD&pc=U531", None).unwrap();
     // let res1 = req.get("https://docs.rs", None).unwrap();
-    let res1 = req.get("https://www.wireshark.org/", None).unwrap();
+    // let res1 = req.get("https://www.wireshark.org/", None).unwrap();
     // let res1 = req.get("https://www.coupang.com/np/categories/400536?eventCategory=breadcrumb", None).unwrap();
     // println!("{}", res1);
     // let res1 = req.get("https://www.dickssportinggoods.com/p/2026-topps-flagship-football-mega-box-26topufang4p4ib5vqjhq/26topufang4p4ib5vqjhq", None).unwrap();
@@ -173,7 +93,7 @@ fn main() {
     // let res1 = req.recv(sid1).unwrap();
     // println!("{}", res1.raw_string());
 
-    // let res1 = req.get("https://www.baidu.com/", None).unwrap();
+    let res1 = req.get("https://www.baidu.com/", None).unwrap();
     // let res1=req.get("https://h5.moutai519.com.cn",None).unwrap();
     // let res1 = req.get("https://m.sogou.com", None).unwrap();
     // let res1 = req.get("https://127.0.0.1:7878", None).unwrap();
@@ -213,5 +133,7 @@ fn main() {
     // let res = req.get("https://104.18.34.137".sni("whatnot.com"), None).await.unwrap();
     // let res = req.get("https://150.139.229.223".sni("h5.moutai519.com.cn"), None).unwrap();
     // let res = req.get("https://117.89.181.21".sni("m.sogou.com"), None).unwrap();
+
+    println!("{}",res1);
 
 }

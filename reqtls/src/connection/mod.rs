@@ -239,7 +239,7 @@ impl Connection {
             }
             _ => {
                 signer.update([*server_key.hellman_param().curve_type() as u8])?;
-                signer.update(server_key.hellman_param().named_curve().as_u16().to_be_bytes())?;
+                signer.update(server_key.hellman_param().named_curve().inner().to_be_bytes())?;
                 signer.update([server_key.hellman_param().pub_key().len() as u8])?;
                 signer.update(server_key.hellman_param().pub_key().as_slice())?;
             }

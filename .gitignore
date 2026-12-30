@@ -21,3 +21,4 @@ reqrio/tests/vip_finger.rs
 reqrio/tests/ech.rs
 reqrio/examples/gen_roots.rs
 reqtls/tests/
+AUTH
