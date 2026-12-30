@@ -122,9 +122,9 @@ jobs:
             # windows-gnu: bds.cpp 的 std::filesystem / codecvt 符号只在静态
             # libstdc++.a 里、DLL 不导出，追加静态 stdc++（排在最后解析残留引用）
             export RUSTFLAGS="-Clink-arg=-Wl,-Bstatic -Clink-arg=-lstdc++ -Clink-arg=-Wl,-Bdynamic"
-            pwd&&cargo build --release --target "${{ matrix.target.rust_target }}"
+            pwd&&cargo build --release --target "${{ matrix.target.rust_target }}" &&ls target&&ls target/release/ &&ls ..
           else
-            pwd&&cargo build --release
+            pwd&&cargo build --release &&ls target&&ls target/release/&&ls ..
           fi
 
       - name: Upload native lib
