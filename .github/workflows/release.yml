@@ -116,7 +116,7 @@ jobs:
 
       - name: cargo build (export cdylib)
         shell: bash
-        working-directory: ./bindings
+        working-directory: ../bindings
         run: |
           if [ -n "${{ matrix.target.rust_target }}" ]; then
             # windows-gnu: bds.cpp 的 std::filesystem / codecvt 符号只在静态
@@ -129,6 +129,7 @@ jobs:
 
       - name: Upload native lib
         uses: actions/upload-artifact@v4
+        working-directory: ../
         with:
           name: ${{ matrix.target.artifact }}
           path: |
