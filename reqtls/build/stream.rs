@@ -19,33 +19,33 @@ struct FileHash {
 const FILE_HASHES: [FileHash; 6] = [
     FileHash {
         target: "i686-windows-msvc",
-        bcz: "97d9e47d12c5537f0661d272ea5cc843620a073fa742f39d88896a9e6ec565ba",
-        dy_bcz: "6af70f85d687115e074e9130d802bda31ae97e8f6ed529f840bf05a541e6d9bc",
+        bcz: "21345545d374e8e44cd8ee11d0a5539264c598d27d369adbd4eed28014e359f4",
+        dy_bcz: "1b168ea32e8df1a63bfdcca2cadd159eade0ff1e998b3cbfdff151e3da56591e",
     },
     FileHash {
         target: "x86_64-windows-msvc",
-        bcz: "e55a9a16b0a5f5793daada8158a109e417b5f060d4fcdd16ecf24b9d0b1b9b15",
-        dy_bcz: "beabead4b3a14e1a0c5a46ee1d1896ceca3b44b3e7d981eb68d5e1ef85bb6ce8",
+        bcz: "22f95d224bea795a5552997529a27f0b561e47afc66f5f0a9ab212244e3ff5c5",
+        dy_bcz: "f7ef3629d80ef3ea53baa1b2141f02328874c3130445d6c3a620dff27871531c",
     },
     FileHash {
         target: "x86_64-windows-gnu",
-        bcz: "e488264b895272ab23af61d7928aaf441a783792a1bb74374ecff6fd17e559ed",
-        dy_bcz: "777530b1b5941ffc58b4353f555337071de779affb50c7e3f4e961d480fdac36",
+        bcz: "f4e0869adbd2a80d8b536ca69fca82f69451e0a84c616ad3a84a18a4e53bcb0e",
+        dy_bcz: "877b83099872ed505461c6d2fd48e38d21c0c4b930fc0c0b135a4e375cbc6cde",
     },
     FileHash {
         target: "x86_64-linux-gnu",
-        bcz: "b103b13eb0f52a4a4e4a8e036cafebe81d9398372eae62ae4b808bb4fa49a2aa",
-        dy_bcz: "6509fb09774f983ec20a85363fb539b768840edf732eca79fa6f995100d953b3",
+        bcz: "948a4d7cda2fa09e150190511952d0c99c0aab5e2a2102d42644759f98fb422e",
+        dy_bcz: "157521c52124e34749824457c1bad0cc3375a159326fed77722653d469e01430",
     },
     FileHash {
         target: "aarch64-macos-",
-        bcz: "640d6694d4d67bdb76d034a1eccf5f55fef94376aec4e02762a787a3ce13d48f",
-        dy_bcz: "3aa75cc5ba162416316ce8460a8c209fae4147e01844e1195ea29cdcc8d5a785",
+        bcz: "19c8d0b379e71f7b867ce82f6e7c62fa309c59d41cdeaf3715da93f1b55efea0",
+        dy_bcz: "110b5a79ea999ae9cc8dee2d4c8108f77ac015ac594198e4e0d36ef268dc8fea",
     },
     FileHash {
         target: "aarch64-linux-android",
-        bcz: "e0d544f00d6ed9908a0775e11e6f7d8230794bc672b4f218fee6203b02312910",
-        dy_bcz: "f06ee7eda91f4724348c04488727e851680c5f5fc81f1eff5e3e5d97b9139382",
+        bcz: "7673201c93a71aaa6232d6952a2cf91fd251a1aeb092260854a1c2296f92cb2b",
+        dy_bcz: "ed5b2519b27f381fed95b0201cbccca8c935b587c7691c4a9b29757835af3aaf",
     }
 ];
 
