@@ -143,6 +143,9 @@ jobs:
     runs-on: ${{ matrix.target.os }}
     env:
       REQRIO_TOKEN: ${{ secrets.REQRIO_TOKEN }}
+    defaults:
+      run:
+        working-directory: ./bindings
     steps:
       - uses: actions/checkout@v4
         with:
