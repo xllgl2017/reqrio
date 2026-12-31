@@ -117,7 +117,7 @@ impl Display for Addr {
 impl TryFrom<&str> for Addr {
     type Error = UrlError;
     fn try_from(value: &str) -> Result<Addr, Self::Error> {
-        let host_pos = value.find(':');
+        let host_pos = value.rfind(':');
         match host_pos {
             None => {
                 Ok(Addr {
