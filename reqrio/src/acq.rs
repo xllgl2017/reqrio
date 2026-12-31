@@ -237,8 +237,8 @@ impl AcReq {
             }, &self.fingerprint);
             let res = tokio::time::timeout(self.timeout.connect(), connecting).await;
             match res {
-                Err(_) => if i >= self.timeout.handle_times() { return Err(HlsError::Time(TimeError::ConnectTimeout)) }
-                Ok(Err(e)) => if i >= self.timeout.handle_times() { return Err(e) }
+                Err(_) => if i >= self.timeout.connect_times() { return Err(HlsError::Time(TimeError::ConnectTimeout)) }
+                Ok(Err(e)) => if i >= self.timeout.connect_times() { return Err(e) }
                 Ok(Ok(alpn)) => {
                     #[cfg(feature = "log")]
                     debug!("[AcReq] Connected | ALPN: {} | RemoteAddr: {}", alpn, url.unwrap_or(&self.url).addr());
