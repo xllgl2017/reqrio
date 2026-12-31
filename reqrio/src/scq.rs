@@ -95,7 +95,7 @@ impl ScReq {
         self.do_http(Method::PATCH, url, body)
     }
 
-    pub async fn query<'a>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
+    pub fn query<'a>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
         self.do_http(Method::QUERY, url, body)
     }
 
