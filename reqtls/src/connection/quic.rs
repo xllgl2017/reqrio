@@ -122,7 +122,7 @@ impl QUICConnection {
         self.init_cipher(packet.flag.packet_type(), false)?;
         let mut mask = self.recv_sample.encrypt(sample)?;
         mask.truncate(5);
-        packet.decode(&mask, reader).unwrap();
+        packet.decode(&mask, reader)?;
         #[cfg(all(debug_assertions, feature = "log"))]
         trace!("[QUIC Connection] num={}; typ={:?}", packet.num, packet.flag.packet_type());
         if buffer.len() < packet.payload.len() {
@@ -137,7 +137,7 @@ impl QUICConnection {
         let aad = buffer.aad(packet.num)?;
         let nonce = buffer.nonce(&self.conn.decryptor.iv, packet.num);
 
-        let len = self.conn.decryptor.open(&nonce, &aad, &mut buffer).unwrap();
+        let len = self.conn.decryptor.open(&nonce, &aad, &mut buffer)?;
         self.recv_nums.insert(QUICNum::new(packet.num, packet.flag.packet_type()));
         Ok(len)
     }
