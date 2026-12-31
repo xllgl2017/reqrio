@@ -151,7 +151,6 @@ impl<'a> QUICConnect<'a, std::net::UdpSocket> {
             self.build_client_hello(false)?;
         }
         loop {
-            sleep(Duration::from_millis(100));
             while !self.state.tls_write_buffer.is_empty() {
                 let state = self.state.deref_mut();
                 if state.hello_retrying { state.tls_write_buffer.used_empty(5); }
