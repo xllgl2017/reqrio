@@ -29,7 +29,7 @@ impl Default for Header {
     fn default() -> Self {
         Header {
             alpn: ALPN::default(),
-            inner: Vec::with_capacity(30 * size_of::<HeaderItem>()),
+            inner: Vec::with_capacity(30),
         }
     }
 }

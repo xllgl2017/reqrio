@@ -71,7 +71,7 @@ impl Cookie {
         let ck = ck.as_ref().trim();
         if ck.is_empty() { return vec![]; }
         let items = ck.split(";");
-        let mut res = Vec::with_capacity(size_of::<Cookie>() * items.clone().count());
+        let mut res = Vec::with_capacity(items.clone().count());
         for item in items {
             let cookie = item.trim();
             let (index, equal_sign) = match cookie.find('=') {
