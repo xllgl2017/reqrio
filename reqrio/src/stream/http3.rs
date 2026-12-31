@@ -123,9 +123,10 @@ impl<S> HTTP3Stream<S> {
                 }
             };
         }
+        let is_zero_offset = stream_param.send_offset == 0;
         stream_param.send_offset = HTTP3Stream::<S>::build_frame_head(
             H3FrameType::Header, stream_param.send_offset, writer.len(), self.sid, flag, &mut writer)?;
-        if stream_param.send_offset == 0 && let Some(priority) = param.header.get_str("priority") {
+        if is_zero_offset && let Some(priority) = param.header.get_str("priority") {
             let param = self.stream_ids.get_mut(&2).unwrap();
             let mut len = writer.write_slice_front(priority.as_bytes())?;
             len += quic::write_variant_front(self.sid, &mut writer)?;
