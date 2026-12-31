@@ -160,9 +160,12 @@ impl HPackDecode {
             if buf.is_empty() { break; }
             match self.decode_next(&mut buf) {
                 Ok(item) => header.push_pack_item(&item)?,
-                Err(e) => if e.to_string() == "buffer too small" {
-                    self.remain = buf.into_vec();
-                    break;
+                Err(e) => {
+                    if e.to_string() == "buffer too small" {
+                        self.remain = buf.into_vec();
+                        break;
+                    }
+                    return Err(e.into());
                 }
             }
         }
