@@ -1,6 +1,8 @@
 use reqrio::*;
 use std::sync::LazyLock;
 use std::{env, fs};
+use std::collections::BTreeMap;
+use std::ops::Index;
 
 #[allow(unused)]
 static TOKEN: LazyLock<String> = LazyLock::new(|| fs::read_to_string("TOKEN").unwrap_or(env::var("REQRIO_TOKEN").unwrap_or("".to_string())));
@@ -29,8 +31,8 @@ fn main() {
     test_log();
     let ja4_str = "t13d1516h2_002f,0035,009c,009d,1301,1302,1303,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0012,0017,001b,0023,002b,002d,0033,44cd,fe0d,ff01_0403,0804,0401,0503,0805,0501,0806,0601";
     let fingerprint = Fingerprint::from_ja4(ja4_str, TOKEN.as_str()).unwrap();
-    println!("{:#?}",fingerprint.browser_finger());
-
+    println!("{:#?}", fingerprint.browser_finger());
+    
     let mut req = ScReq::new()
         .with_alpn(ALPN::HTTP20)
         .with_verify(false)
@@ -134,6 +136,5 @@ fn main() {
     // let res = req.get("https://150.139.229.223".sni("h5.moutai519.com.cn"), None).unwrap();
     // let res = req.get("https://117.89.181.21".sni("m.sogou.com"), None).unwrap();
 
-    println!("{}",res1);
-
+    println!("{}", res1);
 }

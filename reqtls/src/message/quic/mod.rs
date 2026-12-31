@@ -141,8 +141,8 @@ impl QUICFlag {
         match self.num_len {
             1 => v |= 0b00,
             2 => v |= 0b01,
-            4 => v |= 0b10,
-            8 => v |= 0b11,
+            3 => v |= 0b10,
+            4 => v |= 0b11,
             _ => unreachable!(),
         }
         v
@@ -323,8 +323,8 @@ impl<'a> QUICPacket<'a> {
         match self.flag.num_len() {
             1 => self.hdr_raw.write_u8(self.num as u8)?,
             2 => self.hdr_raw.write_u16(self.num as u16)?,
+            3 => self.hdr_raw.write_u24(self.num as u24)?,
             4 => self.hdr_raw.write_u32(self.num as u32)?,
-            8 => self.hdr_raw.write_slice(&self.num.to_be_bytes())?,
             _ => unreachable!()
         }
         Ok(())

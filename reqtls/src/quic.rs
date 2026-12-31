@@ -55,10 +55,10 @@ pub fn write_variant_front(val: u64, writer: &mut Writer) -> Result<usize, Buffe
 #[inline]
 pub const fn pn_len(val: u64) -> usize {
     match val {
-        0..256 => 1,
-        256..65536 => 2,
-        65536..4294967295 => 4,
-        _ => 8
+        0..0x100 => 1,
+        0x100..0x10000 => 2,
+        0x10000..0x100_0000 => 3,
+        _ => 4
     }
 }
 

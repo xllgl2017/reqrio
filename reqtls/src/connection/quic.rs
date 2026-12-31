@@ -166,8 +166,8 @@ impl QUICConnection {
         match flag.num_len() {
             1 => writer.write_u8(self.seq as u8)?,
             2 => writer.write_u16(self.seq as u16)?,
+            3 => writer.write_u24(self.seq as u24)?,
             4 => writer.write_u32(self.seq as u32)?,
-            8 => writer.write_slice(&self.seq.to_be_bytes())?,
             _ => unreachable!()
         }
         Ok(pn_offset)

@@ -157,9 +157,12 @@ impl TryFrom<&str> for Url {
         let scheme_pos = url.find("://").ok_or(UrlError::MissingScheme)?;
         let scheme = Scheme::from(&url[..scheme_pos]);
         url = &url[scheme_pos + 3..];
-        let mut addr_pos = url.find("/").or_else(|| {
-            url.find("?")
-        }).unwrap_or(url.len());
+        let mut addr_pos = match (url.find("/"), url.find("?")) {
+            (Some(a), Some(b)) => a.min(b),
+            (Some(a), None) => a,
+            (None, Some(b)) => b,
+            (None, None) => url.len(),
+        };
         let addr = &url[..addr_pos];
         let mut username = "".to_string();
         let mut password = "".to_string();

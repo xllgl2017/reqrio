@@ -216,7 +216,7 @@ impl Connection {
         let data = match cc.algorithm() {
             CompressionMethod::BROTLI => coder::br_decompress(cc.compressed_data())?,
             CompressionMethod::ZLIB => coder::zlib_decompress(cc.compressed_data())?,
-            _ => panic!("unsupported compression method"),
+            _ => return Err("unsupported compression method".into()),
         };
         let mut reader = Reader::from_slice(data.filled());
         let certs = Certificates::from_reader(self.version, &mut reader, true)?;
