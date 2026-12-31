@@ -233,7 +233,7 @@ impl AcReq {
                 url: url.unwrap_or(&self.url),
                 proxy: &self.proxy,
                 timeout: &self.timeout,
-                ech: false,
+                ech: self.ech,
             }, &self.fingerprint);
             let res = tokio::time::timeout(self.timeout.connect(), connecting).await;
             match res {
