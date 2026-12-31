@@ -70,7 +70,11 @@ impl<'a> H2Payload<'a> {
                     }
                     H2PayloadValue::Settings(res)
                 }
-                _ => unreachable!("{}", typ)
+                _ => {
+                    let data = reader.read_slice(reader.unread_len() - padding_len)?;
+                    reader.read_slice(padding_len)?;
+                    H2PayloadValue::Data(Buf::new_ref(data))
+                }
             },
         })
     }
