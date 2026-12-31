@@ -152,7 +152,7 @@ impl<S> HTTP3Stream<S> {
         buffer.add_len(writer.len());
 
 
-        stream_param.send_offset = HTTP3Stream::<S>::build_frame_head(H3FrameType::Header, stream_param.send_offset, writer.len(), self.sid, flag, &mut buffer)?;
+        stream_param.send_offset = HTTP3Stream::<S>::build_frame_head(H3FrameType::Data, stream_param.send_offset, writer.len(), self.sid, flag, &mut buffer)?;
         Ok(buffer)
     }
 }
