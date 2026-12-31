@@ -367,6 +367,7 @@ impl<'a> Future for HTTPStreamConnect<'a, tokio::net::TcpStream> {
                     let buffer = &mut connector.tls_connecting.app_buf;
                     buffer.write_slice(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n")?;
                     connector.fingerprint.h2().build_settings(buffer)?;
+                    connector.tls_connected = true;
                 }
                 Poll::Pending => return Poll::Pending,
             }
@@ -417,7 +418,7 @@ impl<'a> QUICStreamConnect<'a, std::net::UdpSocket> {
         let mut writer = stream.alloc_buffer();
         self.build_settings(&mut writer)?;
         let offset = writer.len();
-        stream.write_packet(writer, QUICFlag::new(PacketType::ShortHeader),false).wait()?;
+        stream.write_packet(writer, QUICFlag::new(PacketType::ShortHeader), false).wait()?;
         Ok(HTTPStream::SyncH3(HTTP3Stream::new(stream, offset)))
     }
 }
@@ -435,7 +436,7 @@ impl<'a> Future for QUICStreamConnect<'a, tokio::net::UdpSocket> {
                     let mut writer = stream.alloc_buffer();
                     connector.build_settings(&mut writer)?;
                     connector.offset = writer.len();
-                    stream.make_message(writer, QUICFlag::new(PacketType::ShortHeader),false)?;
+                    stream.make_message(writer, QUICFlag::new(PacketType::ShortHeader), false)?;
                     if stream.poll_flush(cx)?.is_pending() {
                         connector.stream = Some(stream);
                         return Poll::Pending;
