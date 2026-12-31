@@ -213,16 +213,14 @@ impl Connection {
     pub fn set_by_compressed_certificate(&mut self, cc: CompressedCertificate<'_>, ext_cas: &[Certificate], sni: &str) -> RlsResult<()> {
         #[cfg(feature = "log")]
         debug!("[ParsedCompCert] method={}; size={}",cc.algorithm(), cc.compressed_data().len());
-        match cc.algorithm() {
-            CompressionMethod::BROTLI => {
-                let data = coder::br_decompress(cc.compressed_data())?;
-                let mut reader = Reader::from_slice(data.filled());
-                let certs = Certificates::from_reader(self.version, &mut reader, true)?;
-                self.set_by_certificate(certs, ext_cas, sni)?;
-                Ok(())
-            }
+        let data = match cc.algorithm() {
+            CompressionMethod::BROTLI => coder::br_decompress(cc.compressed_data())?,
+            CompressionMethod::ZLIB => coder::zlib_decompress(cc.compressed_data())?,
             _ => panic!("unsupported compression method"),
-        }
+        };
+        let mut reader = Reader::from_slice(data.filled());
+        let certs = Certificates::from_reader(self.version, &mut reader, true)?;
+        self.set_by_certificate(certs, ext_cas, sni)
     }
 
     ///TLS 1.2 or TLCP

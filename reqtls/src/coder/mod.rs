@@ -47,6 +47,12 @@ pub fn br_compress(buf: impl AsRef<[u8]>) -> RlsResult<Buffer> {
     compress(buf.as_ref(), CodeType::Brotli)
 }
 
+#[inline]
+pub fn zlib_compress(buf: impl AsRef<[u8]>) -> RlsResult<Buffer> {
+    compress(buf.as_ref(), CodeType::Zlib)
+}
+
+
 
 pub fn chunk_decode(mut raw: Vec<u8>) -> RlsResult<Vec<u8>> {
     let mut res = Vec::with_capacity(raw.len());
@@ -81,6 +87,11 @@ pub fn gzip_compress(buf: impl AsRef<[u8]>) -> RlsResult<Buffer> {
 #[inline]
 pub fn gzip_decompress(buf: impl AsRef<[u8]>) -> RlsResult<Buffer> {
     decompress(buf.as_ref(), CodeType::Gzip)
+}
+
+#[inline]
+pub fn zlib_decompress(buf: impl AsRef<[u8]>) -> RlsResult<Buffer> {
+    decompress(buf.as_ref(), CodeType::Zlib)
 }
 
 fn compress(buf: &[u8], typ: CodeType) -> RlsResult<Buffer> {
