@@ -168,7 +168,7 @@ impl Time {
     }
 
     ///2026-03-26T10:02:19.911Z
-    pub fn rfc3339_utc8(&self) -> String {
+    pub fn rfc3339_utc8() -> String {
         Time::now_utc8().as_rfc3339()
     }
 
