@@ -205,7 +205,7 @@ impl<'a> Default for QUICPacket<'a> {
 impl<'a> QUICPacket<'a> {
     pub fn new_long(pty: PacketType, num: u64, pd_len: usize, dcid: &'a [u8], token: &'a Buf<'a>) -> Self {
         debug_assert!(matches!(pty, PacketType::Initial|PacketType::Handshake));
-        let num_len = crate::quic::variant_len(num);
+        let num_len = crate::quic::pn_len(num);
         let (len, padding) = if pd_len + num_len + 16 >= 1232 {
             (pd_len + num_len + 16, 0)
         } else { (1232, 1232 - pd_len - num_len - 16) };
@@ -231,7 +231,7 @@ impl<'a> QUICPacket<'a> {
 
     pub fn new_short(pty: PacketType, num: u64, pd_len: usize, dcid: &'a [u8]) -> Self {
         debug_assert!(matches!(pty, PacketType::ShortHeader));
-        let num_len = crate::quic::variant_len(num);
+        let num_len = crate::quic::pn_len(num);
         QUICPacket {
             flag: QUICFlag {
                 long_header: false,
@@ -252,7 +252,7 @@ impl<'a> QUICPacket<'a> {
     }
 
     pub fn new_ack(flag: QUICFlag, dc_id: &'a [u8], num: u64, pd_len: usize) -> Self {
-        let num_len = crate::quic::variant_len(num);
+        let num_len = crate::quic::pn_len(num);
         let len = pd_len + num_len + 16;
         QUICPacket {
             flag: QUICFlag {

@@ -52,6 +52,17 @@ pub fn write_variant_front(val: u64, writer: &mut Writer) -> Result<usize, Buffe
     }
 }
 
+#[inline]
+pub const fn pn_len(val: u64) -> usize {
+    match val {
+        0..256 => 1,
+        256..65536 => 2,
+        65536..4294967295 => 4,
+        _ => 8
+    }
+}
+
+
 #[cfg_attr(debug_assertions, derive(Debug))]
 pub struct QUICNum {
     value: u64,

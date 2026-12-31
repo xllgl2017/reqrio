@@ -174,7 +174,7 @@ impl QUICConnection {
     }
 
     pub fn make_message(&mut self, origin: &[u8], writer: &mut Writer, mut flag: QUICFlag) -> RlsResult<()> {
-        flag = flag.with_num_len(quic::variant_len(self.seq));
+        flag = flag.with_num_len(quic::pn_len(self.seq));
         let pn_offset = self.build_packet_header(origin, writer, flag)?;
         writer.add_len(origin.len() + 16);
         let (aad, encrypted) = writer.filled_mut().split_at_mut(pn_offset + flag.num_len());
