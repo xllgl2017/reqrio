@@ -164,9 +164,9 @@ impl HTTP2Stream {
         ChunkReading {
             len_size: 5,
             func: Box::new(|filled| {
-                let mut frame_len = u24::from_be_bytes([0, filled[0], filled[1], filled[2]]) as usize + 9;
-                let priority = filled[4] & 0b0010_0000 == 0b0010_0000;
-                if priority { frame_len += 5; }
+                let frame_len = u24::from_be_bytes([0, filled[0], filled[1], filled[2]]) as usize + 9;
+                // let priority = filled[4] & 0b0010_0000 == 0b0010_0000;
+                // if priority { frame_len += 5; }
                 frame_len
             }),
             stream: &mut self.stream,
