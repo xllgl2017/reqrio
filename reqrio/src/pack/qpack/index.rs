@@ -213,12 +213,6 @@ impl Index {
                         idx_dyn: typ & 0x10 != 0x10,
                         index: value,
                     })
-                } else if typ & 0x10 == 0x10 {
-                    let mut value = typ as usize & 0xF;
-                    if value == 0xF {
-                        value += super::super::decode_integer(reader)?;
-                    }
-                    Ok(Index::PostBase(value))
                 } else if typ & 0x20 == 0x20 {
                     let mut value = typ as usize & 0x7;
                     if value == 0x7 {
@@ -229,6 +223,12 @@ impl Index {
                         name_len: value,
                         huffman: typ & 0x8 == 0x8,
                     })
+                } else if typ & 0x10 == 0x10 {
+                    let mut value = typ as usize & 0xF;
+                    if value == 0xF {
+                        value += super::super::decode_integer(reader)?;
+                    }
+                    Ok(Index::PostBase(value))
                 } else if typ >> 4 == 0 {
                     let mut value = typ as usize & 0x7;
                     if value == 0x7 {
@@ -352,7 +352,7 @@ impl Index {
                 if value == 0xFF { super::super::encode_integer(writer, enc_count - value)?; }
                 let value = if base >= 0x7F { 0x7F } else { base };
                 writer.write_u8(value as u8 | if sign { 0x80 } else { 0 })?;
-                if value == 0x7F { super::super::encode_integer(writer, enc_count - value)?; }
+                if value == 0x7F { super::super::encode_integer(writer, base - value)?; }
             }
             Index::Indexed {
                 index,
@@ -381,7 +381,7 @@ impl Index {
                 index
             } => {
                 let value = if index >= 0x7 { 0x7 } else { index };
-                writer.write_u8(value as u8 | if req_insert { 0x80 } else { 0 })?;
+                writer.write_u8(value as u8 | if req_insert { 0x08 } else { 0 })?;
                 if value == 0x7 { super::super::encode_integer(writer, index - value)?; }
             }
             Index::LiteralNameValue {

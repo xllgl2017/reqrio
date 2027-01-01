@@ -117,8 +117,8 @@ impl DynamicTable {
         self.resize(0);
     }
 
-    pub fn item_count(&self) -> usize {
-        self.values.len()
+    pub fn inserted_count(&self) -> usize {
+        self.index
     }
 
     // pub fn max_size(&self) -> usize {
@@ -133,7 +133,7 @@ impl DynamicTable {
         if enc == 0 { return Ok(0); }
         let max_entries = self.max_size / 32;
         let full_range = 2 * max_entries;
-        let max_value = self.item_count() + max_entries;
+        let max_value = self.inserted_count() + max_entries;
         let max_wrapped = (max_value / full_range) * full_range;
         let mut req_count = max_wrapped + enc - 1;
         if req_count > max_value {
@@ -151,8 +151,8 @@ impl DynamicTable {
     }
 
     pub fn en_req_count(&self) -> usize {
-        if self.values.is_empty() { return 0; }
-        (self.values.len() % (2 * (self.max_size / 32))) + 1
+        if self.index == 0 { return 0; }
+        (self.index % (2 * (self.max_size / 32))) + 1
     }
 }
 

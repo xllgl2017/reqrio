@@ -28,13 +28,14 @@ impl QPackEncode {
     }
 
     pub fn encode_head(&mut self, writer: &mut Writer) -> Result<(), BufferError> {
-        let delta_base = if self.base < self.table.dynamic_table().item_count() {
-            self.table.dynamic_table().item_count() - self.base - 1
-        } else { self.base - self.table.dynamic_table().item_count() };
+        let insert_count = self.table.dynamic_table().inserted_count();
+        let delta_base = if self.base < insert_count {
+            insert_count - self.base - 1
+        } else { self.base - insert_count };
         let index = Index::EncodedHead {
             req_enc_count: self.table.dynamic_table().en_req_count(),
             delta_base,
-            sign: self.base < self.table.dynamic_table().item_count(),
+            sign: self.base < insert_count,
         };
         index.write_to(writer)
     }
@@ -142,7 +143,7 @@ mod tests {
 
         writer.reset();
         let duplicate = 0;
-        let index = Index::Duplicate(encoder.table.dynamic_table().item_count() - 1 - duplicate);
+        let index = Index::Duplicate(encoder.table.dynamic_table().inserted_count() - 1 - duplicate);
         index.write_to(&mut writer).unwrap();
         encoder.table.dynamic_table_mut().duplicate(duplicate).unwrap();
         assert_eq!(hex::encode(writer.filled()), "02");

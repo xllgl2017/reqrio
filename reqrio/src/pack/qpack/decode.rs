@@ -62,7 +62,7 @@ impl QPackDecode {
                 idx_dyn,
                 index
             } => {
-                let index = if idx_dyn { self.table.dynamic_table().item_count() - index - 1 } else { index };
+                let index = if idx_dyn { self.table.dynamic_table().inserted_count() - index - 1 } else { index };
                 let mut item = self.table.get(index, sid, idx_dyn, false).ok_or("indexed name fail")?.clone();
                 let value = self.decode_literal(reader)?;
                 item.set_value(value);
@@ -72,7 +72,7 @@ impl QPackDecode {
             }
             Index::NewName { huffman, name_len } => self.decode_new_item(name_len, huffman, sid, true, reader),
             Index::Duplicate(index) => {
-                let index = self.table.dynamic_table().item_count() - index - 1;
+                let index = self.table.dynamic_table().inserted_count() - index - 1;
                 self.table.dynamic_table_mut().duplicate(index)?;
                 Ok(Cow::Owned(PackItem::new("duplicate", index.to_string())))
             }
@@ -91,7 +91,7 @@ impl QPackDecode {
             Index::EncodedHead { req_enc_count: enc_count, delta_base: base, sign } => {
                 let req_count = self.table.dynamic_table().cal_req_count(enc_count)?;
                 self.base = if !sign { base + req_count } else { req_count - base - 1 };
-                if self.table.dynamic_table().item_count() < req_count { return Err(PackError::BlockedStream(req_count).into()); }
+                if self.table.dynamic_table().inserted_count() < req_count { return Err(PackError::BlockedStream(req_count).into()); }
                 Ok(Cow::Owned(PackItem::new("encoded-head", format!("req: {}; base: {}", req_count, self.base))))
             }
             Index::Indexed {
@@ -213,7 +213,7 @@ mod tests {
         let item = decoder.decode_next(QPackType::StreamEncoder, 1, &mut reader).unwrap();
         assert_eq!(item.name, "duplicate");
         assert_eq!(item.value, "0");
-        assert_eq!(decoder.table.dynamic_table().item_count(), 4);
+        assert_eq!(decoder.table.dynamic_table().inserted_count(), 4);
 
 
         let data = hex::decode("03811011").unwrap();
@@ -281,7 +281,7 @@ mod tests {
         while decoder.decode_next(QPackType::StreamEncoder, 11, &mut reader).is_ok() {
             decoder.sid_read.insert(11);
         }
-        assert_eq!(decoder.table.dynamic_table().item_count(), 12);
+        assert_eq!(decoder.table.dynamic_table().inserted_count(), 12);
 
         let data = hex::decode("0d8bd9f210ff0c11e3ff1e1203cafffdfcd85acf626249ff9b9fcd454f83d9d562d961ec47f3f5fcd23f310e62ff371c034f001f5fca2d210a84452d83224c7abf9b805c000fd7f328cd45b616296c191263d5fcdc0fffbf2f03416cee5b1649a935537f96a4759bee42a0907f251a1234187fcfdc96d903225d9f2f03f2b523accb58598c7abf8528d091a0c31405c4da595486e28d61060730e0136f4381a7216debcd842db6066eb6e437efe053696552edc531e6c420040d8442001a129b4b2a97ae282009c580f2c06f7819b8d86e322fdf16c21754820be0e0181907038e13e175f03cfb62640e34db400bbf1b").unwrap();
         let mut resp = StreamMessage::default();
