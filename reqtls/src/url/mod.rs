@@ -217,6 +217,7 @@ impl TryFrom<Result<Url, UrlError>> for Url {
 
 #[cfg(test)]
 mod tests {
+    use crate::Scheme;
     use crate::url::Url;
 
     #[test]
@@ -265,5 +266,39 @@ mod tests {
         let url = Url::try_from(url13).unwrap();
         assert_eq!(url.to_string(), url13);
         assert_eq!(url.addr.to_string(), "www.lxspider.com:443")
+    }
+
+    #[test]
+    fn test_url_parsing() {
+        let url = "https://cn.bing.com/search?q=abogus%E8%A1%A5%E7%8E%AF%E5%A2%83&qs=UT&pq=abogus&sk=OS1LT1&sc=5-6&cvid=50BFA522127149719EEDBC510E8F26D2&sp";
+        let url = Url::try_from(url).unwrap();
+        assert_eq!(url.addr.host(), "cn.bing.com");
+        assert_eq!(url.addr.port(), 443);
+        assert_eq!(url.scheme, Scheme::Https);
+        assert_eq!(url.uri.path(), "/search");
+        assert_eq!(url.uri.params().len(), 7);
+        let mut params = url.uri.params().iter();
+        let param = params.next().unwrap();
+        assert_eq!(param.name(), "q");
+        assert_eq!(param.value().unwrap(), "abogus补环境");
+        let param = params.next().unwrap();
+        assert_eq!(param.name(), "qs");
+        assert_eq!(param.value().unwrap(), "UT");
+        let param = params.next().unwrap();
+        assert_eq!(param.name(), "pq");
+        assert_eq!(param.value().unwrap(), "abogus");
+        let param = params.next().unwrap();
+        assert_eq!(param.name(), "sk");
+        assert_eq!(param.value().unwrap(), "OS1LT1");
+        let param = params.next().unwrap();
+        assert_eq!(param.name(), "sc");
+        assert_eq!(param.value().unwrap(), "5-6");
+        let param = params.next().unwrap();
+        assert_eq!(param.name(), "cvid");
+        assert_eq!(param.value().unwrap(), "50BFA522127149719EEDBC510E8F26D2");
+        let param = params.next().unwrap();
+        assert_eq!(param.name(), "sp");
+        assert_eq!(param.value().unwrap(), "");
+        assert!(!param.equal_sign())
     }
 }
