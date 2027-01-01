@@ -24,12 +24,14 @@ mod error;
 pub struct Header {
     alpn: ALPN,
     inner: Vec<HeaderItem>,
+    keep_sort: bool,
 }
 impl Default for Header {
     fn default() -> Self {
         Header {
             alpn: ALPN::default(),
             inner: Vec::with_capacity(30),
+            keep_sort: false,
         }
     }
 }
@@ -84,6 +86,7 @@ impl Header {
                 HeaderItem::new_reserved("content-type", HeaderValue::new_str("")),
                 HeaderItem::new_reserved("authorization", HeaderValue::new_str("")),
             ],
+            keep_sort: false,
         }
     }
 
@@ -129,6 +132,44 @@ impl Header {
                 HeaderItem::new_reserved("content-encoding", HeaderValue::new_str("")),
                 HeaderItem::new_reserved("authorization", HeaderValue::new_str("")),
             ],
+            keep_sort: false,
+        }
+    }
+
+    pub fn new_h2_post() -> Self {
+        Header {
+            alpn: ALPN::HTTP20,
+            inner: vec![
+                HeaderItem::new_reserved(":method", HeaderValue::new_str("")),
+                HeaderItem::new_reserved(":authority", HeaderValue::new_str("")),
+                HeaderItem::new_reserved(":scheme", HeaderValue::new_str("")),
+                HeaderItem::new_reserved(":path", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("content-length", HeaderValue::Number(0)),
+                HeaderItem::new_reserved("sec-ch-ua-full-version-list", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-ch-ua-platform", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("ect", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-ch-ua", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-ch-ua-bitness", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-ch-ua-model", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-ch-ua-mobile", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-ch-ua-arch", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-ch-ua-full-version", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-ch-prefers-color-scheme", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("content-type", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("user-agent", HeaderValue::String(Cow::Owned(format!("reqrio/{}", env!("CARGO_PKG_VERSION"))))),
+                HeaderItem::new_reserved("sec-ch-ua-platform-version", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("accept", HeaderValue::new_str("text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")),
+                HeaderItem::new_reserved("origin", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-fetch-site", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-fetch-mode", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-fetch-user", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("sec-fetch-dest", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("referer", HeaderValue::new_str("")),
+                HeaderItem::new_reserved("accept-encoding", HeaderValue::new_str("gzip, deflate, br, zstd")),
+                HeaderItem::new_reserved("accept-language", HeaderValue::new_str("zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6")),
+                HeaderItem::new_reserved("cookie", HeaderValue::Cookies(CookieManager::new(vec![]))),
+            ],
+            keep_sort: false,
         }
     }
 
@@ -159,7 +200,38 @@ impl Header {
                 HeaderItem::new_reserved("Cookie", HeaderValue::Cookies(CookieManager::new(vec![]))),
                 HeaderItem::new_reserved("Origin", HeaderValue::new_str("")),
             ],
+            keep_sort: false,
         }
+    }
+
+    pub fn new(items: Vec<HeaderItem>, keep_sort: bool, alpn: ALPN) -> Result<Header, HeaderError> {
+        let mut header = Header { alpn: ALPN::default(), inner: items, keep_sort };
+        header.check(alpn)?;
+        Ok(header)
+    }
+
+    pub fn check(&mut self, alpn: ALPN) -> Result<(), HeaderError> {
+        if !self.keep_sort {
+            self.init_by_alpn(alpn);
+        } else {
+            if alpn == ALPN::HTTP11 {
+                if self.get("host").is_none() { return Err(HeaderError::MissingBasicKey("Host")); }
+            } else {
+                if self.get(":method").is_none() { return Err(HeaderError::MissingBasicKey(":method")); }
+                if self.get(":scheme").is_none() { return Err(HeaderError::MissingBasicKey(":scheme")); }
+                if self.get(":authority").is_none() { return Err(HeaderError::MissingBasicKey(":authority")); }
+                if self.get(":path").is_none() { return Err(HeaderError::MissingBasicKey(":path")); }
+            }
+            if self.get("content-type").is_none() { return Err(HeaderError::MissingBasicKey("content-type")); }
+            if self.get("content-length").is_none() { return Err(HeaderError::MissingBasicKey("content-length")); }
+            self.alpn = alpn;
+        }
+        Ok(())
+    }
+
+
+    pub fn set_keep_sort(&mut self, keep_sort: bool) {
+        self.keep_sort = keep_sort;
     }
 
     pub fn to_req_cookie_str(&self) -> String {
@@ -354,8 +426,7 @@ impl Header {
     }
 
     pub fn content_length(&self) -> Option<usize> {
-        let value = self.get("content-length")?;
-        match value {
+        match self.get("content-length")? {
             HeaderValue::Number(len) => Some(*len),
             HeaderValue::String(len) => Some(len.parse().ok()?),
             _ => None
@@ -414,7 +485,7 @@ impl Header {
     pub fn keys(&self) -> &Vec<HeaderItem> { &self.inner }
 
     pub(crate) fn init_by_alpn(&mut self, alpn: ALPN) {
-        if alpn == self.alpn { return; }
+        if alpn == self.alpn || self.keep_sort { return; }
         self.alpn = alpn;
         let keys = match &self.alpn {
             #[cfg(feature = "quic")]
@@ -441,39 +512,17 @@ impl Header {
         }
     }
 
-    pub fn add_item(&mut self, key: HeaderItem) {
-        let value = self.get_mut(key.name());
+    /// 增加/修改请求头。若需增加cookie，使用add_cookie
+    pub fn add_item(&mut self, item: HeaderItem) {
+        let value = self.get_mut(item.name());
         match value {
-            None => self.inner.push(key),
-            Some(header_value) => {
-                let value = key.into_value();
-                match value {
-                    HeaderValue::Cookies(cookies) => for cookie in cookies.into_inner() {
-                        header_value.add_cookie(cookie);
-                    }
-                    _ => *header_value = value,
-                }
-            }
+            None => self.inner.push(item),
+            Some(header_value) => *header_value = item.into_value()
         }
     }
 
-    pub(crate) fn set_by_keys(&mut self, keys: Vec<HeaderItem>, keep_sort: bool) -> Result<(), HeaderError> {
-        let mut have_host = false;
-        let mut have_content_type = false;
-        let mut have_content_length = false;
-        if keep_sort { self.inner.clear(); }
-        for key in keys {
-            if key.name().eq_ignore_ascii_case("host") { have_host = true; }
-            if key.name().eq_ignore_ascii_case("content-type") { have_content_type = true; }
-            if key.name().eq_ignore_ascii_case("content-length") { have_content_length = true; }
-            self.add_item(key);
-        }
-        if keep_sort {
-            if !have_host { return Err(HeaderError::MissingBasicKey("Host")); }
-            if !have_content_type { return Err(HeaderError::MissingBasicKey("Content-Type")); }
-            if !have_content_length { return Err(HeaderError::MissingBasicKey("Content-Length")); }
-        }
-        Ok(())
+    pub fn clear_inner(&mut self) {
+        self.inner.clear();
     }
 }
 

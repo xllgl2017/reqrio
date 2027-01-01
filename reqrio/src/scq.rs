@@ -23,7 +23,6 @@ pub struct ScReq {
     key_log: Option<Arc<String>>,
     url: Url,
     tls_session: Option<TlsSession>,
-    pub ignore_order: bool,
     responses: HashMap<u64, StreamMessage>,
     recv_ids: HashSet<u64>,
     version: Version,
@@ -47,7 +46,6 @@ impl Default for ScReq {
             key_log: None,
             url: Url::default(),
             tls_session: None,
-            ignore_order: false,
             responses: HashMap::with_capacity(20),
             recv_ids: HashSet::new(),
             version: Version::TLS_1_3,
@@ -64,39 +62,57 @@ impl ScReq {
     }
 
     pub fn get<'a>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
-        self.do_http(Method::GET, url, body)
+        self.fetch(Method::GET, url, body)
     }
 
     pub fn post<'a>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
-        self.do_http(Method::POST, url, body)
+        self.fetch(Method::POST, url, body)
     }
 
     pub fn put<'a>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
-        self.do_http(Method::PUT, url, body)
+        self.fetch(Method::PUT, url, body)
     }
 
     pub fn options<'a>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
-        self.do_http(Method::OPTIONS, url, body)
+        self.fetch(Method::OPTIONS, url, body)
     }
 
     pub fn delete<'a>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
-        self.do_http(Method::DELETE, url, body)
+        self.fetch(Method::DELETE, url, body)
     }
 
     pub fn head<'a>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
-        self.do_http(Method::HEAD, url, body)
+        self.fetch(Method::HEAD, url, body)
     }
 
     pub fn trace<'a, E>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
-        self.do_http(Method::TRACE, url, body)
+        self.fetch(Method::TRACE, url, body)
     }
 
     pub fn patch<'a, E>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
-        self.do_http(Method::PATCH, url, body)
+        self.fetch(Method::PATCH, url, body)
     }
 
     pub fn query<'a>(&mut self, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
-        self.do_http(Method::QUERY, url, body)
+        self.fetch(Method::QUERY, url, body)
+    }
+
+    pub fn send_raw<'a, U, B>(&mut self, method: Method, url: U, body: B, header: &Header) -> HlsResult<u64>
+    where
+        U: Into<ReqUrl<'a>>,
+        B: Into<Body<'a>>,
+    {
+        let url = url.into().build()?;
+        let sid = self.stream.send_sync(SendParam {
+            method,
+            url: url.as_ref(),
+            body: body.into(),
+            priority: self.fingerprint.h2().priority,
+            weight: self.fingerprint.h2().weight,
+            header,
+        })?;
+        self.responses.insert(sid, StreamMessage::new(sid, method));
+        Ok(sid)
     }
 
     /// Send a request and return its request id.
@@ -188,20 +204,39 @@ impl ScReq {
         Err("redirection exceeds the maximum".into())
     }
 
-    pub fn do_http<'a>(&mut self, method: Method, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
+    fn check_recv(&mut self, i: i32, sid: u64) -> HlsResult<Option<Response>> {
+        let res = self.handle_recv(sid);
+        match res {
+            Ok(res) => return Ok(Some(res)),
+            Err(e) => if i >= self.timeout.handle_times() {
+                return Err(e);
+            } else if self.timeout.is_peer_closed(e.to_string()) {
+                self.re_conn(None)?;
+            }
+        }
+        Ok(None)
+    }
+
+    pub fn fetch_raw<'a, U, B>(&mut self, method: Method, url: U, body: B, header: &Header) -> HlsResult<Response>
+    where
+        U: Into<ReqUrl<'a>>,
+        B: Into<Body<'a>>,
+    {
         let body = body.into();
         let url = url.into().build()?;
-        for i in 1..=self.timeout.handle_times() {
+        for i in 0..self.timeout.handle_times() {
+            let sid = self.send_raw(method, url.as_ref(), &body, header)?;
+            if let Some(resp) = self.check_recv(i + 1, sid)? { return Ok(resp); }
+        }
+        Err("stream io error".into())
+    }
+
+    pub fn fetch<'a>(&mut self, method: Method, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
+        let body = body.into();
+        let url = url.into().build()?;
+        for i in 0..self.timeout.handle_times() {
             let sid = self.send(method, url.as_ref(), &body)?;
-            let res = self.handle_recv(sid);
-            match res {
-                Ok(res) => return Ok(res),
-                Err(e) => if i >= self.timeout.handle_times() {
-                    return Err(e);
-                } else if self.timeout.is_peer_closed(e.to_string()) {
-                    self.re_conn(None)?;
-                }
-            }
+            if let Some(resp) = self.check_recv(i + 1, sid)? { return Ok(resp); }
         }
         Err("stream io error".into())
     }
@@ -237,12 +272,11 @@ impl ScReq {
                 Ok(alpn) => {
                     #[cfg(feature = "log")]
                     debug!(
-                        "[AcReq] Connected | ALPN: {} | RemoteAddr: {} | IgnoreOrder: {}",
+                        "[AcReq] Connected | ALPN: {} | RemoteAddr: {}",
                         alpn,
                         url.unwrap_or(&self.url).addr(),
-                        self.ignore_order
                     );
-                    if !self.ignore_order { self.header.init_by_alpn(alpn); }
+                    self.header.init_by_alpn(alpn);
                     if let Some(url) = url { self.url = url.clone(); }
                     return Ok(());
                 }
@@ -268,7 +302,7 @@ impl ScReq {
     /// * `body` - request body.
     pub fn send_check<'a>(&mut self, method: Method, url: impl Into<ReqUrl<'a>>, body: impl Into<Body<'a>>) -> HlsResult<Response> {
         let url = url.into().build()?;
-        let response = self.do_http(method, url.as_ref(), body.into())?;
+        let response = self.fetch(method, url.as_ref(), body.into())?;
         self.check_status(url.as_ref(), &response)?;
         Ok(response)
     }
@@ -370,12 +404,6 @@ impl ReqExt for ScReq {
     }
     fn fingerprint_mut(&mut self) -> &mut Fingerprint {
         &mut self.fingerprint
-    }
-
-    fn set_header_keys(&mut self, headers: Vec<HeaderItem>, keep_sort: bool) -> HlsResult<()> {
-        self.ignore_order = keep_sort;
-        self.header.set_by_keys(headers, keep_sort)?;
-        Ok(())
     }
 
     fn set_sig_ctx(&mut self, sig_ctx: &'static [u8]) {

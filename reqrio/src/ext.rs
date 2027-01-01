@@ -167,16 +167,7 @@ pub trait ReqExt: Sized {
         ReqExt::header_mut(self).remove(k)
     }
 
-
-    /// Set request headers. When `keep_sort` is `true`, the headers must include required fields such as `Host` and `Content-Length`.
-    fn with_headers_keys(mut self, headers: Vec<HeaderItem>, keep_sort: bool) -> HlsResult<Self> {
-        self.set_header_keys(headers, keep_sort)?;
-        Ok(self)
-    }
-
-    fn set_header_keys(&mut self, headers: Vec<HeaderItem>, keep_sort: bool) -> HlsResult<()>;
-
-    //set CertificateVerify sign context for mldsa44/65/87
+    /// set CertificateVerify sign context for mldsa44/65/87
     fn with_sig_ctx(mut self, sig_ctx: &'static [u8]) -> Self {
         self.set_sig_ctx(sig_ctx);
         self
