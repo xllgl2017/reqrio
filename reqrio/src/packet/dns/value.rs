@@ -105,7 +105,7 @@ impl<'b, 'a: 'b> DNSValue<'a> {
     pub fn from_reader(typ: &DnsType, reader: &'b mut Reader<'a>, len: usize) -> Result<Self, BufferError> {
         if len == 0 { return Ok(DNSValue::Null); }
         match *typ {
-            DnsType::A => Ok(DNSValue::A(Ipv4Addr::from_bits(reader.read_u32_le()?))),
+            DnsType::A => Ok(DNSValue::A(Ipv4Addr::from_bits(reader.read_u32()?))),
             // DnsType::NS => Ok(DNSValue::NS(Domain::from_reader(reader)?)),
             // DnsType::CNAME => Ok(DNSValue::CName(Domain::from_reader(reader)?)),
             // DnsType::SOA => {
