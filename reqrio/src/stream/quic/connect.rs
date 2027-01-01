@@ -7,8 +7,6 @@ use std::ops::{Deref, DerefMut};
 use std::pin::Pin;
 #[cfg(feature = "async")]
 use std::task::{Context, Poll};
-use std::thread::sleep;
-use std::time::Duration;
 use crate::*;
 
 pub(crate) enum QUICConnState<S> {

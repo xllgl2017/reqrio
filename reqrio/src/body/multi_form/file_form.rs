@@ -91,18 +91,6 @@ impl FileForm {
         self.field_name = field.to_string()
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    pub fn len(&self) -> usize {
-        let mut len = 94 + self.field_name.len() + self.filename.len() + self.filesize().unwrap_or(0);
-        if !self.filetype.is_empty() {
-            len += 16 + self.filetype.len()
-        }
-        len
-    }
-
     pub fn filesize(&self) -> HlsResult<usize> {
         match &self.input {
             InputType::Bytes(bs) => Ok(bs.len()),
