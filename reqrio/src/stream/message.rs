@@ -47,7 +47,7 @@ impl Default for StreamMessage {
 
 
 impl StreamMessage {
-    pub fn new(sid: u64,method: Method) -> StreamMessage {
+    pub fn new(sid: u64, method: Method) -> StreamMessage {
         StreamMessage {
             sid,
             body: Writer::with_capacity(8192),
@@ -65,27 +65,27 @@ impl StreamMessage {
         #[cfg(feature = "log")]
         debug!("[Response] make coding: chunk={}; encoding={}", chunked=="chunked", encoding);
         match (chunked, encoding) {
-            ("chunked", "gzip") => {
+            ("chunked" | "CHUNKED" | "Chunk", "gzip" | "GZIP" | "Gzip") => {
                 let coding = ChunkDecoder::new(CodeType::Gzip)?;
                 self.coder = Some(Box::new(coding))
             }
-            ("chunked", "deflate") => {
+            ("chunked" | "CHUNKED" | "Chunk", "deflate" | "DEFLATE" | "Deflate") => {
                 let coding = ChunkDecoder::new(CodeType::Zlib)?;
                 self.coder = Some(Box::new(coding))
             }
-            ("chunked", "br") => {
+            ("chunked" | "CHUNKED" | "Chunk", "br" | "BR" | "Br") => {
                 let coding = ChunkDecoder::new(CodeType::Brotli)?;
                 self.coder = Some(Box::new(coding))
             }
-            ("chunked", "zstd") => {
+            ("chunked" | "CHUNKED" | "Chunk", "zstd" | "ZSTD" | "Zstd") => {
                 let coding = ChunkDecoder::new(CodeType::Zstd)?;
                 self.coder = Some(Box::new(coding))
             }
-            ("chunked", "") => self.coder = Some(Box::new(ChunkDecoder::new(CodeType::Null)?)),
-            (_, "gzip") => self.coder = Some(Box::new(TZCoder::new_decompress(CodeType::Gzip)?)),
-            (_, "deflate") => self.coder = Some(Box::new(TZCoder::new_decompress(CodeType::Zlib)?)),
-            (_, "br") => self.coder = Some(Box::new(TZCoder::new_decompress(CodeType::Brotli)?)),
-            (_, "zstd") => self.coder = Some(Box::new(TZCoder::new_decompress(CodeType::Zstd)?)),
+            ("chunked" | "CHUNKED" | "Chunk", "") => self.coder = Some(Box::new(ChunkDecoder::new(CodeType::Null)?)),
+            (_, "gzip" | "GZIP" | "Gzip") => self.coder = Some(Box::new(TZCoder::new_decompress(CodeType::Gzip)?)),
+            (_, "deflate" | "DEFLATE" | "Deflate") => self.coder = Some(Box::new(TZCoder::new_decompress(CodeType::Zlib)?)),
+            (_, "br" | "BR" | "Br") => self.coder = Some(Box::new(TZCoder::new_decompress(CodeType::Brotli)?)),
+            (_, "zstd" | "ZSTD" | "Zstd") => self.coder = Some(Box::new(TZCoder::new_decompress(CodeType::Zstd)?)),
             (_, _) => {}
         }
         Ok(())
