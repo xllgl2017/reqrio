@@ -53,7 +53,6 @@ pub fn zlib_compress(buf: impl AsRef<[u8]>) -> RlsResult<Buffer> {
 }
 
 
-
 pub fn chunk_decode(mut raw: Vec<u8>) -> RlsResult<Vec<u8>> {
     let mut res = Vec::with_capacity(raw.len());
     while let Some(pos) = raw.windows(2).position(|w| w == b"\r\n") {
@@ -217,7 +216,7 @@ impl TZCoder {
             out.add_len(out_len);
             match state {
                 CodeState::BufferTooSmall => out.resize(out.capacity() * 2)?,
-                CodeState::Error => break Ok(true),
+                CodeState::Error => return Err(state.into()),
                 CodeState::StreamEnd => break Ok(true),
                 CodeState::ProcessOk => unreachable!(),
                 CodeState::InitError => unreachable!()
