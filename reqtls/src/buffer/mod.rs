@@ -87,12 +87,6 @@ impl Writer {
         Ok(())
     }
 
-    pub fn truncate(&mut self, size: usize) {
-        let start = self.start();
-        let end = max(size - self.end(), start);
-        self.reset_offset(start..end)
-    }
-
     pub fn reset_offset(&mut self, offset: Range<usize>) {
         self.end = match offset.end > self.capacity {
             true => self.capacity,
