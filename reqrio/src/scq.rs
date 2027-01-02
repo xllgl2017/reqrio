@@ -249,6 +249,8 @@ impl ScReq {
     }
 
     pub fn re_conn(&mut self, url: Option<&Url>) -> HlsResult<()> {
+        self.recv_ids.clear();
+        self.responses.clear();
         for i in 1..=self.timeout.connect_times() {
             let config = ClientConfig {
                 sni: url.unwrap_or(&self.url).sni(),

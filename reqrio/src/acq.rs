@@ -254,6 +254,8 @@ impl AcReq {
     }
 
     pub async fn re_conn(&mut self, url: Option<&Url>) -> HlsResult<()> {
+        self.recv_ids.clear();
+        self.responses.clear();
         for i in 1..=self.timeout.connect_times() {
             let connecting = self.stream.conn_async(ClientConfig {
                 alpn: &self.alpn,
