@@ -302,7 +302,8 @@ impl<'a> HTTPStreamConnect<'a, std::net::TcpStream> {
                 let config = self.tls_connecting.config.client_mut().ok_or("missing client config")?;
                 let session = config.session.as_ref().cloned().unwrap_or_default();
                 let conn = Connection::new_client(session, config.key_log.take(), false)
-                    .with_verify(config.verify).with_mtls(!config.client_cert.is_empty());
+                    .with_verify(config.verify).with_mtls(!config.client_cert.is_empty())
+                    .with_sig_context(config.sig_context);
                 let tls_connector = TlsStream::new(conn, self.param.timeout.clone(), proxy_stream);
                 self.tls_connecting.state = ConnState::Connecting(Box::new(tls_connector));
                 let mut tls_stream = self.tls_connecting.wait()?;
@@ -347,7 +348,8 @@ impl<'a> Future for HTTPStreamConnect<'a, tokio::net::TcpStream> {
                     let config = connector.tls_connecting.config.client_mut().ok_or("missing client config")?;
                     let session = config.session.as_ref().cloned().unwrap_or_default();
                     let conn = Connection::new_client(session, mem::take(&mut config.key_log), false)
-                        .with_verify(config.verify).with_mtls(!config.client_cert.is_empty());
+                        .with_verify(config.verify).with_mtls(!config.client_cert.is_empty())
+                        .with_sig_context(config.sig_context);
                     let tls_connector = TlsStream::new(conn, connector.param.timeout.clone(), proxy_stream);
                     connector.tls_connecting.state = ConnState::Connecting(Box::new(tls_connector));
 
