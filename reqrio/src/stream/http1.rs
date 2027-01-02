@@ -100,6 +100,10 @@ impl HTTP1Stream {
     fn recv(&mut self, responses: &mut HashMap<u64, StreamMessage>) -> HlsResult<Vec<u64>> {
         let response = responses.get_mut(&self.recv_sid).ok_or("resp not initialized")?;
         let finish = response.update_by_buffer(&mut self.read_buffer)?;
+        if response.status == HttpStatus::Continue {
+            if finish { *response = StreamMessage::new(response.sid, response.method) }
+            return Ok(vec![]);
+        }
         if finish {
             let res = vec![self.recv_sid];
             self.recv_sid += 1;
