@@ -75,6 +75,7 @@ impl Writer {
 
     pub fn resize(&mut self, at_least: usize) -> Result<(), BufferError> {
         let mut capacity = self.capacity() * 2;
+        debug_assert!(capacity != 0);
         while capacity < at_least { capacity *= 2; }
         let ret = unsafe { Writer_resize(self, capacity) };
         if ret != 1 {

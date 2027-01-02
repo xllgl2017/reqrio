@@ -136,9 +136,11 @@ impl Display for Url {
             write!(f, "{}{}@", if self.username.is_empty() { "" } else { ":" }, self.password)?;
         }
         write!(f, "{}", self.addr.host())?;
-        if self.addr.port() != 443 && self.addr.port() != 80 {
-            write!(f, ":{}", self.addr.port())?;
-        }
+        let is_legal_port = (self.scheme == Scheme::Https && self.addr.port() == 443) ||
+            (self.scheme == Scheme::Wss && self.addr.port() == 443) ||
+            (self.scheme == Scheme::Http && self.addr.port() == 80) ||
+            (self.scheme == Scheme::Ws && self.addr.port() == 80);
+        if !is_legal_port { write!(f, ":{}", self.addr.port())?; }
         write!(f, "{}", self.uri)
     }
 }
@@ -153,7 +155,8 @@ impl TryFrom<String> for Url {
 impl TryFrom<&str> for Url {
     type Error = UrlError;
 
-    fn try_from(mut url: &str) -> Result<Self, Self::Error> {
+    fn try_from(url: &str) -> Result<Self, Self::Error> {
+        let mut url = url.split("#").next().unwrap_or(url);
         let scheme_pos = url.find("://").ok_or(UrlError::MissingScheme)?;
         let scheme = Scheme::from(&url[..scheme_pos]);
         url = &url[scheme_pos + 3..];
@@ -279,25 +282,25 @@ mod tests {
         assert_eq!(url.uri.params().len(), 7);
         let mut params = url.uri.params().iter();
         let param = params.next().unwrap();
-        assert_eq!(param.name(), "q");
+        assert_eq!(param.name_raw(), "q");
         assert_eq!(param.value().unwrap(), "abogus补环境");
         let param = params.next().unwrap();
-        assert_eq!(param.name(), "qs");
+        assert_eq!(param.name_raw(), "qs");
         assert_eq!(param.value().unwrap(), "UT");
         let param = params.next().unwrap();
-        assert_eq!(param.name(), "pq");
+        assert_eq!(param.name_raw(), "pq");
         assert_eq!(param.value().unwrap(), "abogus");
         let param = params.next().unwrap();
-        assert_eq!(param.name(), "sk");
+        assert_eq!(param.name_raw(), "sk");
         assert_eq!(param.value().unwrap(), "OS1LT1");
         let param = params.next().unwrap();
-        assert_eq!(param.name(), "sc");
+        assert_eq!(param.name_raw(), "sc");
         assert_eq!(param.value().unwrap(), "5-6");
         let param = params.next().unwrap();
-        assert_eq!(param.name(), "cvid");
+        assert_eq!(param.name_raw(), "cvid");
         assert_eq!(param.value().unwrap(), "50BFA522127149719EEDBC510E8F26D2");
         let param = params.next().unwrap();
-        assert_eq!(param.name(), "sp");
+        assert_eq!(param.name_raw(), "sp");
         assert_eq!(param.value().unwrap(), "");
         assert!(!param.equal_sign())
     }

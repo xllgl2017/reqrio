@@ -33,11 +33,12 @@ impl Uri {
         self.path = path.to_string();
     }
 
-    /// `value` should be unencoded.
+    /// `name` and `value` should be unencoded.
     pub fn insert_param<'a>(&mut self, name: impl ToString, value: impl Into<Cow<'a, str>>) {
         if self.path.is_empty() { self.path += "/"; }
         let name = name.to_string();
-        let param = self.params.iter_mut().find(|x| x.name() == name);
+        let param = self.params.iter_mut().find(|x|
+            x.name().ok().map(|x| x.as_ref() == name).unwrap_or(false));
         match param {
             None => self.params.push(Param::new_param(name, value)),
             Some(param) => param.set_value(value)
@@ -46,7 +47,8 @@ impl Uri {
 
     pub fn remove_param(&mut self, name: impl ToString) -> Option<String> {
         let name = name.to_string();
-        let pos = self.params.iter().position(|x| x.name() == name)?;
+        let pos = self.params.iter().position(|x|
+            x.name().ok().map(|x| x.as_ref() == name).unwrap_or(false))?;
         self.params.remove(pos).into_value().ok()
     }
 

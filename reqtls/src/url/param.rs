@@ -22,22 +22,24 @@ impl Default for Param {
 }
 
 impl Param {
-    pub fn new_param<'a>(name: impl ToString, value: impl Into<Cow<'a, str>>) -> Param {
+    pub fn new_param<'a>(name: impl Into<Cow<'a, str>>, value: impl Into<Cow<'a, str>>) -> Param {
         Param {
-            name: name.to_string(),
+            name: coder::url_encode(name.into()).into_owned(),
             equal_sign: true,
             value: coder::url_encode(value).into_owned(),
         }
     }
 
-    pub fn name(&self) -> &str {
-        &self.name
+    pub fn name_raw(&self) -> &str { &self.name }
+
+    pub fn name(&self) -> Result<Cow<'_, str>, UrlError> {
+        coder::url_decode(&self.name).or(Err(UrlError::InvalidParamEncoded))
     }
 
     pub fn value_raw(&self) -> &str { &self.value }
 
-    pub fn value(&self) -> RlsResult<Cow<'_, str>> {
-        coder::url_decode(&self.value).or(Err(UrlError::InvalidParamEncoded.into()))
+    pub fn value(&self) -> Result<Cow<'_, str>, UrlError> {
+        coder::url_decode(&self.value).or(Err(UrlError::InvalidParamEncoded))
     }
 
     pub fn into_value(self) -> RlsResult<String> {
