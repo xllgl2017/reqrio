@@ -149,10 +149,12 @@ impl AcReq {
         }
     }
 
+    ///超过最大自动跳转，返回最后一个响应
     async fn handle_recv(&mut self, mut sid: u64) -> HlsResult<Response> {
         let mut redirect_times = 0;
+        let mut resp = self.recv(sid).await?;
+        if self.tls_session.is_none() { self.tls_session = self.stream.tls_session().cloned() }
         while redirect_times < self.redirect_times {
-            let resp = self.recv(sid).await?;
             let code = resp.status.code();
             if self.auto_redirect && (300..400).contains(&code) {
                 let location = resp.header.location().ok_or("missing location")?;
@@ -161,13 +163,13 @@ impl AcReq {
                     true => Cow::Borrowed(location),
                 };
                 sid = self.send(Method::GET, location.as_ref(), &Body::none()).await?;
+                resp = self.recv(sid).await?;
                 redirect_times += 1;
                 continue;
             }
-            if self.tls_session.is_none() { self.tls_session = self.stream.tls_session().cloned() }
             return Ok(resp);
         }
-        Err("redirection exceeds the maximum".into())
+        Ok(resp)
     }
 
     async fn recv_stream(&mut self, sid: u64) -> HlsResult<&StreamMessage> {

@@ -181,10 +181,12 @@ impl ScReq {
         self.recv_stream(sid)
     }
 
+    ///超过最大自动跳转，返回最后一个响应
     fn handle_recv(&mut self, mut sid: u64) -> HlsResult<Response> {
         let mut redirect_times = 0;
+        let mut resp = self.recv(sid)?;
+        if self.tls_session.is_none() { self.tls_session = self.stream.tls_session().cloned() }
         while redirect_times < self.redirect_times {
-            let resp = self.recv(sid)?;
             let code = resp.status.code();
             if self.auto_redirect && (300..400).contains(&code) {
                 let location = resp.header.location().ok_or("missing location")?;
@@ -193,15 +195,13 @@ impl ScReq {
                     false => Cow::Owned(format!("{}://{}{}", self.url.scheme(), self.url.addr(), location))
                 };
                 sid = self.send(Method::GET, location.as_ref(), Body::none())?;
+                resp = self.recv(sid)?;
                 redirect_times += 1;
                 continue;
             }
-            if self.tls_session.is_none() {
-                self.tls_session = self.stream.tls_session().cloned();
-            }
             return Ok(resp);
         }
-        Err("redirection exceeds the maximum".into())
+        Ok(resp)
     }
 
     fn check_recv(&mut self, i: i32, sid: u64) -> HlsResult<Option<Response>> {
