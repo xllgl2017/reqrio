@@ -75,7 +75,6 @@ fn fetch_lib(frame: Frame, tdr: &Path, target: String) -> Result<(), Box<dyn Err
 fn check_lib(tdr: &Path, typ: &LibType, ver: &str, rver: i32) -> Result<bool, Box<dyn Error>> {
     let checksum = tdr.join("reqrio").join("checksum");
     let checksum = fs::read_to_string(checksum).unwrap_or("".to_string());
-    if checksum != format!("{:?} {}", typ, ver) { return Ok(false); };
     let mut has_bcz = false;
     for dir in fs::read_dir(tdr.join("reqrio"))? {
         let path = dir?.path();
@@ -94,6 +93,10 @@ fn check_lib(tdr: &Path, typ: &LibType, ver: &str, rver: i32) -> Result<bool, Bo
             println!("cargo:rerun-if-changed={}", td.display());
         }
     }
+    if checksum != format!("{:?} {}", typ, ver) {
+        if checksum.contains(ver) && checksum.contains("Static") && has_bcz { return Ok(true); }
+        return Ok(false);
+    };
     Ok(has_bcz)
 }
 
@@ -115,7 +118,6 @@ fn main() {
         ..100 => target_dir.ancestors().nth(3).unwrap(),
         100.. => target_dir.ancestors().nth(4).unwrap()
     };
-    println!("cargo:rerun-if-changed={}", target_dir.join("reqrio").display());
     println!("cargo:rustc-link-search={}", target_dir.join("reqrio").display());
     println!("cargo:rustc-link-lib={}=bcz", typ.link());
     if env == "gnu" {
