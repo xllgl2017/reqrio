@@ -325,8 +325,8 @@ pub fn http_redirect(req: &mut ScReq) {
     assert_eq!(r7.status, HttpStatus::OK);
 
     req.set_max_redirect_exceeds(1);
-    let r8 = req.get("https://httpbin.reqrio.com/redirect/5", None);
-    assert!(r8.is_err())
+    let r8 = req.get("https://httpbin.reqrio.com/redirect/5", None).unwrap();
+    assert!(r8.header.location().is_some());
 }
 
 

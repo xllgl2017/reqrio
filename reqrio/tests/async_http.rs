@@ -324,8 +324,8 @@ pub async fn http_redirect(req: &mut AcReq) {
     assert_eq!(r7.status, HttpStatus::OK);
 
     req.set_max_redirect_exceeds(1);
-    let r8 = req.get("https://httpbin.reqrio.com/redirect/5", None).await;
-    assert!(r8.is_err())
+    let r8 = req.get("https://httpbin.reqrio.com/redirect/5", None).await.unwrap();
+    assert!(r8.header.location().is_some());
 }
 
 

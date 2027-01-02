@@ -294,7 +294,7 @@ impl ScReq {
     pub(crate) fn set_url(&mut self, url: &Url) -> HlsResult<()> {
         if !self.url.addr().host().eq_ignore_ascii_case(url.addr().host()) ||
             self.url.addr().port() != url.addr().port() ||
-            self.url.scheme() != url.scheme()
+            self.url.scheme() != self.stream.scheme()
         {
             self.re_conn(Some(url))?;
         }
