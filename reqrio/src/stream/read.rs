@@ -163,6 +163,7 @@ impl<'a> StreamRead<'a> {
             _ => unreachable!(),
         };
         let len = stream.read(self.buf.unfilled())?;
+        if len == 0 { return Err(HlsError::PeerClosedConnection); }
         self.buf.add_len(len);
         Ok(())
     }
@@ -183,6 +184,7 @@ impl<'a> Future for StreamRead<'a> {
         match Pin::new(stream).poll_read(cx, &mut buf)? {
             Poll::Ready(_) => {
                 let len = buf.filled().len();
+                if len == 0 { return Poll::Ready(Err(HlsError::PeerClosedConnection)); }
                 reader.buf.add_len(len);
                 Poll::Ready(Ok(()))
             }

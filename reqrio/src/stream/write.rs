@@ -94,7 +94,10 @@ impl<'a> Future for StreamWrite<'a> {
             };
             loop {
                 match Pin::new(&mut *stream).poll_write(cx, writer.buf.filled())? {
-                    Poll::Ready(len) => if writer.buf.used_empty(len) { break; },
+                    Poll::Ready(len) => {
+                        if len == 0 { return Poll::Ready(Err(io::ErrorKind::UnexpectedEof.into())); }
+                        if writer.buf.used_empty(len) { break; }
+                    }
                     Poll::Pending => return Poll::Pending,
                 }
             }
