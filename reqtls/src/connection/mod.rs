@@ -273,6 +273,7 @@ impl Connection {
                 .ok_or(HandShakeError::MissingDigestSignCert)?;
             let mut signer = AlgoSigner::new(cert.pubkey()?.as_slice(), server_key.hellman_param().signature_algorithm(), 0)?;
             self.update_sign(&server_key, &mut signer)?;
+            signer.verify_final(server_key.hellman_param().signature())?;
         }
         self.exchange_pub_key = Buf::Vec(server_key.hellman_param().pub_key().to_vec());
         Ok(())
