@@ -103,6 +103,7 @@ impl ScReq {
         B: Into<Body<'a>>,
     {
         let url = url.into().build()?;
+        self.set_url(url.as_ref())?;
         let sid = self.stream.send_sync(SendParam {
             method,
             url: url.as_ref(),

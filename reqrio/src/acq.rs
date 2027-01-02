@@ -104,6 +104,7 @@ impl AcReq {
         B: Into<Body<'a>>,
     {
         let url = url.into().build()?;
+        self.set_url(url.as_ref()).await?;
         let sid = self.stream.send_async(SendParam {
             method,
             url: url.as_ref(),
