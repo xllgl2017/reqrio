@@ -151,7 +151,7 @@ impl ScReq {
     pub fn recv_stream(&mut self, sid: u64) -> HlsResult<&StreamMessage> {
         loop {
             let resp = self.responses.get(&sid).ok_or("response not inited or finished")?;
-            if !resp.header.is_empty() { break; }
+            if !resp.header.is_empty() || self.recv_ids.remove(&sid) { break; }
             let ids = self.stream.recv_sync(&mut self.responses)?;
             ids.into_iter().for_each(|id| { self.recv_ids.insert(id); });
         }
