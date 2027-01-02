@@ -13,6 +13,7 @@ pub struct Transcript {
     pub(crate) inner_hello: Buffer,
     pub(crate) derived: DerivedKey,
     pub(crate) session_bytes: Vec<u8>,
+    pub(crate) handled_messages: Vec<HandshakeType>,
 }
 
 
@@ -31,6 +32,7 @@ impl Transcript {
             inner_hello: Buffer::with_capacity(512),
             session_bytes: Vec::with_capacity(3072),
             derived,
+            handled_messages: Vec::with_capacity(10),
         }
     }
     fn update_inner(&mut self, ech: bool) -> Result<(), DigestError> {
@@ -144,6 +146,7 @@ impl Transcript {
             self.session_bytes.extend_from_slice(data);
         }
         if self.session.initialed() { self.session.update(data)?; }
+        self.handled_messages.push(typ);
         Ok(())
     }
 }

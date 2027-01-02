@@ -23,6 +23,7 @@ pub enum HandShakeError {
     InvalidShareSecret,
     SecretPubKeyNull,
     ExtendParseFailed,
+    MissingMessage(HandshakeType),
 }
 
 impl Display for HandShakeError {

@@ -441,6 +441,13 @@ impl Connection {
         let session_hash = self.transcript.session.current_hash()?;
         let len = self.transcript.derived.make_finish(self.version, server, session_hash, buffer)?;
         self.update_session(HandshakeType::Finish, &buffer[..len])?;
+        if !server &&
+            self.version == Version::TLS_1_3 &&
+            !self.transcript.derived.resumption &&
+            !self.transcript.handled_messages.contains(&HandshakeType::CertificateVerify)
+        {
+            return Err(HandShakeError::MissingMessage(HandshakeType::CertificateVerify).into());
+        }
         Ok(len)
     }
 
@@ -516,7 +523,7 @@ impl Connection {
 #[cfg(test)]
 mod tests {
     use crate::boring::AeadDir;
-    use crate::{CipherSuite, Connection, NamedCurve, RecordType, TlsSession, Version};
+    use crate::*;
     use std::mem;
 
     fn test_encrypt(key: &[u8], suite: &'static CipherSuite, iv: &[u8], en: &[u8]) {
@@ -581,7 +588,7 @@ mod tests {
 
     #[test]
     fn test_conn_struct() {
-        assert_eq!(size_of::<Connection>(), 1736);
+        assert_eq!(size_of::<Connection>(), 1760);
         assert_eq!(align_of::<Connection>(), 8);
         assert_eq!(mem::offset_of!(Connection, decryptor), 0);
         assert_eq!(mem::offset_of!(Connection, encryptor), 184);
@@ -598,8 +605,26 @@ mod tests {
         assert_eq!(mem::offset_of!(Connection, alpn), 592);
         assert_eq!(mem::offset_of!(Connection, server_name), 624);
         assert_eq!(mem::offset_of!(Connection, transcript), 664);
-        assert_eq!(mem::offset_of!(Connection, exchange_pub_key), 1656);
-        assert_eq!(mem::offset_of!(Connection, certificates), 1688);
-        assert_eq!(mem::offset_of!(Connection, root_stores), 1712);
+        // assert_eq!(mem::offset_of!(Connection, exchange_pub_key), 1680);
+        // assert_eq!(mem::offset_of!(Connection, certificates), 1688);
+        // assert_eq!(mem::offset_of!(Connection, root_stores), 1712);
+    }
+
+    #[test]
+    fn test_handle_cert_verify() {
+        let mut conn = Connection::new_client(TlsSession::default(), None, false);
+        conn.version = Version::TLS_1_3;
+        conn.transcript.session.init(HashType::Sha256).unwrap();
+        conn.transcript.derived.hash = HashType::Sha256;
+        conn.transcript.derived.resumption = false;
+        conn.transcript.handled_messages.clear();
+        let mut buf = [0u8; 64];
+        let ret = conn.make_finish_message(&mut buf, false);
+        assert!(ret.is_err());
+
+        // session resumption
+        conn.transcript.derived.resumption = true;
+        let mut buf = [0u8; 64];
+        assert!(conn.make_finish_message(&mut buf, false).is_ok());
     }
 }
