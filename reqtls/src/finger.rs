@@ -376,7 +376,7 @@ impl<'a> TlsFinger<'a> {
 
         let versions = match &items[0][1..3] {
             "13" => vec![Version::TLS_1_3, Version::TLS_1_2, Version::TLS_1_1, Version::TLS_1_0],
-            "12" => vec![Version::TLS_1_2, Version::TLS_1_1, Version::TLS_1_1],
+            "12" => vec![Version::TLS_1_2, Version::TLS_1_1, Version::TLS_1_0],
             "11" => vec![Version::TLS_1_1, Version::TLS_1_0],
             "10" => vec![Version::TLS_1_0],
             _ => return Err("unknown tls version".into()),
