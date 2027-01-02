@@ -83,7 +83,7 @@ pub trait StreamHandle {
 
         //certificate verify
         if !config.client_cert.is_empty() && param.conn.transcript.mtls_enable {
-            let offset = param.write_buffer.len();
+            let offset = param.write_buffer.end();
             // param.conn.handle_mtls_client(param.write_buffer, config.cert_key)?;
             let mut cert_verify = CertificateVerify::default();
             cert_verify.set_hash(param.conn.mtls_hash);
