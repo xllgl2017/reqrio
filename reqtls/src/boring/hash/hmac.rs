@@ -72,22 +72,46 @@ pub fn hmac_sha1(key: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Result<[u8; 2
     Ok(out)
 }
 
+pub fn hmac_sha1_hex(key: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Result<String, DigestError> {
+    let mut out = [0; 20];
+    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha1)?;
+    Ok(hex::encode(out))
+}
+
 pub fn hmac_sha256(key: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Result<[u8; 32], DigestError> {
     let mut out = [0; 32];
-    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha1)?;
+    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha256)?;
     Ok(out)
+}
+
+pub fn hmac_sha256_hex(key: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Result<String, DigestError> {
+    let mut out = [0; 32];
+    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha256)?;
+    Ok(hex::encode(out))
 }
 
 pub fn hmac_sha384(key: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Result<[u8; 48], DigestError> {
     let mut out = [0; 48];
-    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha1)?;
+    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha384)?;
     Ok(out)
+}
+
+pub fn hmac_sha384_hex(key: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Result<String, DigestError> {
+    let mut out = [0; 48];
+    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha384)?;
+    Ok(hex::encode(out))
 }
 
 pub fn hmac_sha512(key: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Result<[u8; 64], DigestError> {
     let mut out = [0; 64];
-    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha1)?;
+    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha512)?;
     Ok(out)
+}
+
+pub fn hmac_sha512_hex(key: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Result<String, DigestError> {
+    let mut out = [0; 64];
+    hmac(key.as_ref(), data.as_ref(), &mut out[..], HashType::Sha512)?;
+    Ok(hex::encode(out))
 }
 
 pub fn pkcs5_pbkdf_hmac(psd: impl AsRef<str>, salt: impl AsRef<[u8]>, rounds: u32, hash: HashType) -> RlsResult<Vec<u8>> {
