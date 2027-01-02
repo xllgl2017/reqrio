@@ -179,7 +179,7 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for TlsStream<S> {
         loop {
             if stream.write_offset == buf.len() && stream.write_buffer.is_empty() { break; }
             if stream.write_buffer.is_empty() {
-                let chunk_size = min(16384, buf.len());
+                let chunk_size = min(16384, buf.len() - stream.write_offset);
                 let chunk = &buf[stream.write_offset..stream.write_offset + chunk_size];
                 let record_len = stream.conn.make_message(RecordType::ApplicationData, chunk, stream.write_buffer.unfilled())?;
                 stream.write_buffer.add_len(record_len);
