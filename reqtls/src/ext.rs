@@ -263,8 +263,8 @@ pub trait StreamHandle {
                         .ok_or(HandShakeError::MissingClientConfig)?;
                     let mut plaintext = match config.client_cert.is_empty() {
                         //注意：后量子mtls证书的buffer空间不足，需要回退TlsStream分批加密，单个Record不超16k
-                        true => Writer::with_capacity(100 + 2048 * config.client_cert.len()),
-                        false => Writer::with_capacity(100)
+                        true => Writer::with_capacity(100),
+                        false => Writer::with_capacity(100 + 2048 * config.client_cert.len())
                     };
                     if param.conn.transcript.mtls_enable {
                         let start = plaintext.end();
