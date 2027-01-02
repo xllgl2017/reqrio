@@ -247,6 +247,7 @@ impl<'a, S: AsyncWrite + Unpin> Future for ProxyConnecting<'a, S> {
             let finish = if buffer.is_empty() {
                 connector.proxy.write_context(connector.dst_addr, buffer, i)?
             } else { connector.finish };
+            if connector.finish && buffer.is_empty() { break; }
             let mut writing = BufWriting {
                 stream,
                 buf: buffer,
@@ -254,13 +255,17 @@ impl<'a, S: AsyncWrite + Unpin> Future for ProxyConnecting<'a, S> {
                 timeout_reset: false,
             };
             match Pin::new(&mut writing).poll(cx)? {
-                Poll::Ready(_) => if finish { break; },
+                Poll::Ready(_) => {
+                    connector.index += 1;
+                    if finish { break; }
+                }
                 Poll::Pending => {
                     timeout.connect_timeout(cx)?;
                     return Poll::Pending;
                 }
             }
         }
+        connector.finish = true;
         let (stream, buffer, timeout) = match mem::replace(&mut connector.state, ProxyState::Finish) {
             ProxyState::Connecting { stream, buffer, timeout } => (stream, buffer, timeout),
             ProxyState::Finish => unreachable!(),
